@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
@@ -56,10 +56,33 @@
 /* Notepad titlebar buttons */
 .notepad-tb-btn { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); color: var(--body-meta-color, #94a3b8); height: 24px; border-radius: 6px; padding: 0 9px; font-size: 11px; cursor: pointer; -webkit-app-region: no-drag; line-height: 22px; text-align: center; transition: all 0.15s ease; white-space: nowrap; font-family: inherit; margin-right: 2px; }
 .notepad-tb-btn:hover { background: var(--accent-bg, rgba(99,102,241,0.15)); color: var(--accent-color, #a5b4fc); border-color: rgba(99,102,241,0.3); }
+.small-window-btn { background: rgba(255,255,255,0.06); border: none; color: var(--body-meta-color, #94a3b8); width: 24px; height: 24px; border-radius: 6px; font-size: 13px; cursor: pointer; -webkit-app-region: no-drag; line-height: 24px; text-align: center; transition: all 0.15s ease; margin-left: 2px; }
+.small-window-btn:hover { background: var(--accent-bg, rgba(99,102,241,0.15)); color: var(--accent-color, #a5b4fc); }
 
 /* Notepad mode */
 #notepadView { display: none; flex-direction: column; width: 100%; height: calc(100vh - 38px); padding: 12px 16px 8px; overflow: hidden; box-sizing: border-box; }
 #notepadView.active { display: flex; }
+body.notepad-mode { overflow: hidden !important; }
+body.notepad-mode::-webkit-scrollbar { display: none; }
+body.notepad-mode { display: flex; flex-direction: column; overflow: hidden !important; }
+body.notepad-mode::-webkit-scrollbar { display: none; }
+body.notepad-mode .header { flex-shrink: 0; margin-top: 38px; }
+body.notepad-mode #notepadView { flex: 1; min-height: 0; height: auto; }
+body.notepad-mode .app-footer { display: none; }
+body.small-window-mode { min-height: 100vh; overflow: hidden !important; }
+body.small-window-mode .macos-titlebar { height: 34px; padding-left: 12px; padding-right: 12px; }
+body.small-window-mode .macos-dots { gap: 6px; margin-right: 10px; }
+body.small-window-mode .macos-dot { width: 11px; height: 11px; }
+body.small-window-mode .macos-title-text { font-size: 12px; }
+body.small-window-mode .header { display: none !important; }
+body.small-window-mode #notepadView { height: calc(100vh - 34px); padding: 10px 14px 8px; margin-top: 34px; flex: none; }
+body.small-window-mode .notepad-status-bar { order: 2; margin: 4px 0 0; height: 14px; line-height: 14px; opacity: 0.55; }
+body.small-window-mode .notepad-status { font-size: 9px; }
+body.small-window-mode .notepad-editor { order: 1; flex: 1; height: auto; font-size: 13px; line-height: 1.52; padding: 2px 0 0; letter-spacing: 0; }
+body.small-window-mode .settings-panel,
+body.small-window-mode .export-panel,
+body.small-window-mode .notebook-panel { top: 36px; right: 10px; max-height: 300px; }
+body.small-window-mode .format-toolbar { transform: scale(0.9); transform-origin: top left; }
 .notepad-status-bar { text-align: right; margin-bottom: 6px; }
 .notepad-status { font-size: 10px; color: var(--text-secondary, #94a3b8); opacity: 0.7; }
 
@@ -117,12 +140,16 @@ body.light-theme .notebook-item.active { background: rgba(99,102,241,0.08); bord
 body.light-theme .notebook-item:hover { background: rgba(99,102,241,0.05); }
 body.light-theme .notebook-item-action-btn { color: #94a3b8; }
 body.light-theme .notebook-item-action-btn:hover { background: rgba(0,0,0,0.05); color: #334155; }
-.notepad-editor { width: 100%; height: 100%; min-height: 0; background: transparent; border: none; outline: none; resize: none; color: var(--body-text-color, #e2e8f0); font-family: "Segoe UI", "Microsoft YaHei", "Cascadia Code", Consolas, monospace; font-size: 14px; line-height: 1.75; padding: 4px 2px; tab-size: 4; letter-spacing: 0.2px; overflow-y: visible; }
+.notepad-editor { width: 100%; height: 100%; min-height: 0; background: transparent; border: none; outline: none; resize: none; color: var(--body-text-color, #e2e8f0); font-family: "Segoe UI", "Microsoft YaHei", "Cascadia Code", Consolas, monospace; font-size: 14px; line-height: 1.75; padding: 4px 2px; tab-size: 4; letter-spacing: 0.2px; overflow-y: auto; }
+.notepad-editor::-webkit-scrollbar { width: 6px; }
+.notepad-editor::-webkit-scrollbar-track { background: transparent; }
+.notepad-editor::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 3px; }
+.notepad-editor::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.22); }
 .notepad-editor::placeholder { color: var(--text-secondary, #94a3b8); opacity: 0.45; }
 .notepad-editor:empty::before { content: attr(data-placeholder); color: var(--text-secondary, #94a3b8); opacity: 0.45; pointer-events: none; }
 
     /* Settings panel */
-    .settings-panel { display: none; position: fixed; top: 38px; right: 16px; background: var(--card-bg, rgba(28,31,42,0.98)); border: 1px solid var(--card-border, rgba(255,255,255,0.08)); border-radius: 10px; padding: 14px 16px; z-index: 100001; min-width: 200px; box-shadow: 0 8px 30px rgba(0,0,0,0.5), 0 4px 12px rgba(0,0,0,0.3); -webkit-app-region: no-drag; backdrop-filter: blur(12px); pointer-events: auto !important; }
+    .settings-panel { display: none; position: fixed; top: 38px; right: 16px; background: var(--card-bg, rgba(28,31,42,0.98)); border: 1px solid var(--card-border, rgba(255,255,255,0.08)); border-radius: 10px; padding: 14px 16px; z-index: 100001; min-width: 200px; max-height: calc(100vh - 60px); overflow-y: auto; box-shadow: 0 8px 30px rgba(0,0,0,0.5), 0 4px 12px rgba(0,0,0,0.3); -webkit-app-region: no-drag; backdrop-filter: blur(12px); pointer-events: auto !important; }
     .settings-panel.show { display: block; }
     .settings-label { font-size: 12px; color: var(--text-secondary, #94a3b8); margin-bottom: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
     .theme-options { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -130,6 +157,46 @@ body.light-theme .notebook-item-action-btn:hover { background: rgba(0,0,0,0.05);
     .theme-swatch.active { border-color: white; transform: scale(1.15); }
     .theme-swatch:hover { transform: scale(1.1); }
     .theme-name { font-size: 11px; color: #cbd5e1; text-align: center; margin-top: 6px; }
+
+    /* Pet options — 卡片式：图标左+名字右，每行4个 */
+    .pet-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+    .pet-icon-btn {
+      display: flex; align-items: center; gap: 4px;
+      padding: 2px 6px 2px 4px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(0,0,0,0.08);
+      cursor: pointer; transition: all 0.15s ease;
+      height: 26px; box-sizing: border-box;
+      flex-shrink: 0; flex-grow: 0;
+      min-width: calc((100% - 12px) / 4);
+      max-width: calc((100% - 12px) / 4);
+      overflow: hidden;
+    }
+    .pet-icon-btn:hover { background: rgba(99,102,241,0.06); border-color: rgba(99,102,241,0.2); }
+    .pet-icon-btn.active { border-color: var(--accent-color, #a5b4fc); background: rgba(99,102,241,0.10); }
+    .pet-icon-btn .pet-thumb {
+      width: 20px; height: 22px; flex-shrink: 0;
+      background-repeat: no-repeat;
+      background-position: 0px 0px;
+      background-size: 160px 195px;
+      image-rendering: pixelated;
+      border-radius: 2px;
+    }
+    .pet-icon-btn .pet-label {
+      font-size: 10px; color: var(--text-secondary, #94a3b8);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      line-height: 1.2; min-width: 0;
+    }
+    .pet-icon-btn.active .pet-label { color: var(--accent-color, #a5b4fc); }
+    .pet-icon-btn .pet-label[contenteditable="true"] {
+      background: rgba(0,0,0,0.3);
+      border-radius: 3px;
+      padding: 0 3px;
+      outline: 1px solid var(--accent-color, #a5b4fc);
+      cursor: text;
+    }
+    .pet-hint { font-size: 10px; color: var(--text-secondary, #94a3b8); opacity: 0.6; margin-top: 2px; }
 
     /* ===== Hotkey Settings in Settings Panel ===== */
     .hotkey-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); }
@@ -155,24 +222,143 @@ body.light-theme .notebook-item-action-btn:hover { background: rgba(0,0,0,0.05);
     }
     .hotkey-hint { font-size: 11px; color: var(--text-secondary, #94a3b8); opacity: 0.6; margin-left: auto; }
     .hotkey-plus { color: #6366f1; font-weight: bold; }
+    .translate-hotkey-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .trans-mod-select {
+      -webkit-appearance: none; appearance: none;
+      background: rgba(255,255,255,0.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2394a3b8'/%3E%3C/svg%3E") no-repeat right 8px center / 10px 6px;
+      color: var(--body-text-color, #e2e8f0);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 6px; padding: 5px 24px 5px 10px;
+      font-size: 12px; font-family: inherit; cursor: pointer;
+      transition: all 0.15s ease; min-width: 54px;
+    }
+    .trans-mod-select:hover { background-color: rgba(99,102,241,0.15); border-color: rgba(99,102,241,0.4); }
+    .trans-mod-select:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 2px rgba(99,102,241,0.25); }
+    .trans-mod-select option { background: #1e2235; color: #e2e8f0; padding: 4px 8px; }
+    .trans-lang-select {
+      -webkit-appearance: none; appearance: none;
+      background: rgba(255,255,255,0.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2394a3b8'/%3E%3C/svg%3E") no-repeat right 8px center / 10px 6px;
+      color: var(--body-text-color, #e2e8f0);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 6px; padding: 5px 24px 5px 10px;
+      font-size: 12px; font-family: inherit; cursor: pointer;
+      transition: all 0.15s ease; min-width: 64px;
+    }
+    .trans-lang-select:hover { background-color: rgba(99,102,241,0.15); border-color: rgba(99,102,241,0.4); }
+    .trans-lang-select:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 2px rgba(99,102,241,0.25); }
+    .trans-lang-select option { background: #1e2235; color: #e2e8f0; padding: 4px 8px; }
+    body.light-theme .trans-mod-select { background-color: rgba(255,255,255,0.7); color: var(--body-text-color, #1e293b); border-color: rgba(0,0,0,0.1); }
+    body.light-theme .trans-mod-select:hover { background-color: rgba(99,102,241,0.12); border-color: rgba(99,102,241,0.35); }
+    body.light-theme .trans-mod-select option { background: #f8fafc; color: #1e293b; }
+    body.light-theme .trans-lang-select { background-color: rgba(255,255,255,0.7); color: var(--body-text-color, #1e293b); border-color: rgba(0,0,0,0.1); }
+    body.light-theme .trans-lang-select:hover { background-color: rgba(99,102,241,0.12); border-color: rgba(99,102,241,0.35); }
+    body.light-theme .trans-lang-select option { background: #f8fafc; color: #1e293b; }
 
     /* ===== Header ===== */
     .header { margin-top: 38px; position: relative; z-index: 100;
       background: linear-gradient(180deg, var(--header-top, rgba(45,48,62,0.95)) 0%, var(--header-bottom, rgba(28,31,42,0.98)) 100%);
       border-bottom: 1px solid var(--card-border, rgba(255,255,255,0.06)); padding: 18px 0 20px;
       box-shadow: 0 2px 20px rgba(0,0,0,0.25); border-radius: 0 0 12px 12px; }
-    .header-inner { max-width: 960px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+    .header-inner { width: 100%; max-width: 100%; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
     .header h1 { font-size: 28px; font-weight: 700; letter-spacing: 1px; color: var(--body-text-color, #e2e8f0); text-shadow: 0 1px 3px rgba(0,0,0,0.25); }
     .header h1 img { vertical-align: middle; width: 24px; height: 24px; margin-right: 8px; }
     .week-info { font-size: 13px; color: var(--body-meta-color, #94a3b8); }
-    .week-nav { display: flex; align-items: center; gap: 8px; }
+    .week-nav { display: flex; align-items: flex-start; gap: 8px; }
     .btn-week { background-color: var(--accent-bg, rgba(99,102,241,0.12)); border: 1px solid var(--accent-hover, rgba(99,102,241,0.25)); color: var(--accent-light, #a5b4fc); padding: 8px 18px; border-radius: 20px; cursor: pointer; font-size: 13px; font-weight: 500; font-family: inherit; transition: all 0.2s ease; }
     .btn-week:hover { background-color: var(--accent-hover, rgba(99,102,241,0.22)); box-shadow: 0 2px 12px var(--accent-shadow, rgba(99,102,241,0.2)); }
+    .week-nav-container { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    /* ===== Header week range & calendar ===== */
+    .header-cal-wrap {
+      position: relative;
+      display: inline-block;
+    }
+    .header-cal-btn {
+      background: var(--accent-bg, rgba(99,102,241,0.12));
+      border: 1px solid var(--accent-hover, rgba(99,102,241,0.25));
+      color: var(--accent-light, #a5b4fc);
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 22px;
+      text-align: center;
+      padding: 0;
+      transition: all 0.15s ease;
+    }
+    .header-cal-btn:hover {
+      background: var(--accent-hover, rgba(99,102,241,0.22));
+      border-color: var(--accent-color);
+    }
+    body.light-theme .header-cal-btn {
+      background: var(--accent-bg);
+      border-color: var(--card-hover-border);
+      color: var(--accent-color);
+    }
+    body.light-theme .header-cal-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    body.notepad-mode .week-nav-container { display: none; }
+
+    /* ===== 自定义周日期日历 ===== */
+    .week-cal-popup {
+      display: none; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+      margin-top: 6px; z-index: 100002;
+      background: var(--card-bg, rgba(28,31,42,0.98));
+      border: 1px solid var(--card-border, rgba(255,255,255,0.08));
+      border-radius: 12px; padding: 10px 12px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+      min-width: 260px; backdrop-filter: blur(12px);
+    }
+    .week-cal-popup.show { display: block; }
+    .week-cal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px; gap: 4px;
+    }
+    .week-cal-title {
+      font-size: 13px; font-weight: 600; color: var(--body-text-color, #e2e8f0);
+      flex: 1; text-align: center; white-space: nowrap;
+    }
+    .week-cal-nav {
+      background: var(--accent-bg, rgba(99,102,241,0.12));
+      border: 1px solid var(--card-border, rgba(255,255,255,0.08));
+      border-radius: 6px; color: var(--accent-color, #a5b4fc);
+      width: 26px; height: 26px; font-size: 13px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: all 0.15s ease; font-family: inherit;
+    }
+    .week-cal-nav:hover { background: var(--accent-hover, rgba(99,102,241,0.22)); border-color: var(--accent-color); }
+    .week-cal-weekdays {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      text-align: center; font-size: 11px; color: var(--body-meta-color, #94a3b8);
+      padding-bottom: 4px; border-bottom: 1px solid var(--card-border, rgba(255,255,255,0.06));
+      margin-bottom: 4px;
+    }
+    .week-cal-weekdays span { padding: 2px 0; }
+    .week-cal-days {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      gap: 2px; text-align: center; font-size: 12px;
+    }
+    .week-cal-day {
+      padding: 5px 0; border-radius: 6px; cursor: pointer;
+      color: var(--body-text-color, #e2e8f0);
+      transition: all 0.12s ease; line-height: 1.2;
+    }
+    .week-cal-day:hover { background: var(--accent-bg, rgba(99,102,241,0.15)); }
+    .week-cal-day.other-month { color: var(--body-meta-color, #475569); }
+    .week-cal-day.today { border: 1px solid var(--accent-color, #a5b4fc); }
+    .week-cal-day.selected { background: var(--accent-color, #6366f1); color: #fff; font-weight: 600; }
+    .week-cal-day.selected-other { background: rgba(99,102,241,0.25); color: var(--accent-light, #a5b4fc); }
+    body.light-theme .week-cal-popup { background: var(--card-bg, #fff); box-shadow: 0 12px 40px rgba(0,0,0,0.15); }
+    body.light-theme .week-cal-nav { background: var(--accent-bg); color: var(--accent-color); }
+    body.light-theme .week-cal-nav:hover { background: var(--accent-hover); }
+    body.light-theme .week-cal-day:hover { background: var(--accent-bg); }
     .header-title { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
     .ft-select option { background: #2a2d3e; color: #e2e8f0; padding: 4px 8px; }
 
     /* ===== Stats ===== */
-    .stats-bar { max-width: 960px; margin: 18px auto 0; padding: 0 24px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .stats-bar { width: 100%; max-width: 100%; margin: 18px auto 0; padding: 0 24px; display: flex; gap: 10px; flex-wrap: wrap; }
     .stat-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 20px; font-size: 13px; font-weight: 500; backdrop-filter: blur(10px); }
     .stat-chip.total { background-color: var(--stat-total-bg, #1e293b); color: var(--body-meta-color, #94a3b8); border: 1px solid var(--card-border, rgba(255,255,255,0.06)); }
     .stat-chip.pending { background-color: rgba(245,158,11,0.15); color: #fbbf24; }
@@ -181,7 +367,7 @@ body.light-theme .notebook-item-action-btn:hover { background: rgba(0,0,0,0.05);
     .stat-chip .count { font-weight: 700; font-size: 15px; }
 
     /* ===== Container ===== */
-    .container { max-width: 960px; margin: 0 auto; padding: 18px 24px; }
+    .container { width: 100%; max-width: 100%; margin: 0 auto; padding: 18px 24px; }
 
     /* ===== Add Task ===== */
     .add-task-section { background-color: var(--card-bg, rgba(40,44,58,0.85)); border: 1px solid var(--card-border, rgba(255,255,255,0.06)); border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; box-shadow: 0 4px 24px rgba(0,0,0,0.3); }
@@ -496,6 +682,20 @@ body.light-theme .notebook-item-action-btn:hover { background: rgba(0,0,0,0.05);
     .img-ctxsep { height: 1px; background: var(--border-subtle, rgba(255,255,255,0.08)); margin: 4px 10px; }
     body.light-theme .img-ctxmenu { background: rgba(255,254,250,0.98); }
 
+    /* Text Selection Right-Click Context Menu */
+    .text-ctxmenu {
+      position: fixed; z-index: 100005;
+      background: var(--card-bg, rgba(32,36,50,0.97));
+      border: 1px solid var(--card-border, rgba(255,255,255,0.1));
+      border-radius: 10px; padding: 5px 0;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.4);
+      display: none; min-width: 170px;
+      backdrop-filter: blur(14px); animation: ctx-in 0.12s ease;
+    }
+    .text-ctxmenu.show { display: block !important; }
+    .text-ctxmenu .ctx-sep { height: 1px; background: var(--border-subtle, rgba(255,255,255,0.08)); margin: 4px 10px; }
+    body.light-theme .text-ctxmenu { background: rgba(255,254,250,0.98); }
+
     /* Light theme overrides - all colors flow from CSS vars set by applyTheme */
     body.light-theme { color: var(--body-text-color); }
     body.light-theme .header h1 { color: var(--body-text-color); text-shadow: 0 1px 3px rgba(0,0,0,0.06); }
@@ -567,6 +767,58 @@ body.light-theme .status-btn.done { color: #059669; }
     body.light-theme .mac-dialog-btn.secondary { background: var(--accent-bg, rgba(166,147,122,0.12)); color: var(--body-text-color, #3d3830); }
     body.light-theme .mac-dialog-btn.secondary:hover { background: var(--accent-hover, rgba(166,147,122,0.20)); }
 
+    /* ===== 代理状态提示 ===== */
+    .proxy-status { margin-left: 8px; font-size: 12px; vertical-align: middle; }
+    .proxy-status.ok { color: #22c55e; }
+    .proxy-status.fail { color: #ef4444; }
+    .proxy-status.testing { color: #f59e0b; }
+    .proxy-hint { font-size: 11px; color: #f59e0b; margin-top: 4px; line-height: 1.4; }
+    .proxy-test-btn { margin-left: 8px; padding: 2px 10px; font-size: 11px; background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.3); border-radius: 4px; color: #a5b4fc; cursor: pointer; vertical-align: middle; }
+    .proxy-test-btn:hover { background: rgba(99,102,241,0.25); }
+
+    /* ===== 更新通知横幅 ===== */
+    .update-banner {
+      position: fixed; top: -60px; left: 0; right: 0; z-index: 99999;
+      height: 40px; display: flex; align-items: center; gap: 8px;
+      padding: 0 16px; font-size: 13px;
+      background: linear-gradient(90deg, rgba(99,102,241,0.85), rgba(139,92,246,0.85));
+      color: #fff; transition: top 0.35s cubic-bezier(.4,0,.2,1);
+      box-shadow: 0 2px 12px rgba(99,102,241,0.3);
+    }
+    .update-banner.show { top: 38px; }
+    .update-banner.downloading { background: linear-gradient(90deg, rgba(245,158,11,0.85), rgba(251,191,36,0.85)); }
+    .update-banner.downloaded { background: linear-gradient(90deg, rgba(34,197,94,0.85), rgba(22,163,74,0.85)); }
+    .update-icon { font-size: 16px; }
+    .update-msg { flex: 1; }
+    .update-actions { display: flex; gap: 6px; }
+    .update-btn {
+      padding: 3px 12px; border-radius: 4px; border: none; cursor: pointer;
+      font-size: 12px; font-family: inherit; font-weight: 500;
+    }
+    .update-btn.primary { background: #fff; color: #4f46e5; }
+    .update-btn.primary:hover { background: #f0f0ff; }
+    .update-btn.secondary { background: rgba(255,255,255,0.2); color: #fff; }
+    .update-btn.secondary:hover { background: rgba(255,255,255,0.3); }
+    .update-close {
+      font-size: 18px; cursor: pointer; opacity: 0.7; margin-left: 4px;
+      padding: 0 4px; line-height: 1;
+    }
+    .update-close:hover { opacity: 1; }
+
+    /* 大屏幕：增加 padding，内容不会贴边 */
+    @media screen and (min-width: 1200px) {
+      .header-inner { padding: 0 48px; }
+      .stats-bar { padding: 0 48px; }
+      .container { padding: 18px 48px; }
+      .notepad-editor { padding: 8px 24px; }
+    }
+    /* 超大屏幕：进一步增加 padding */
+    @media screen and (min-width: 1600px) {
+      .header-inner { padding: 0 64px; }
+      .stats-bar { padding: 0 64px; }
+      .container { padding: 18px 64px; }
+      .notepad-editor { padding: 8px 32px; }
+    }
     @media screen and (max-width: 600px) {
       .header-inner { flex-direction: column; align-items: flex-start; }
       .task-item { flex-wrap: wrap; }
@@ -576,6 +828,14 @@ body.light-theme .status-btn.done { color: #059669; }
   </style>
 </head>
 <body>
+
+<!-- 更新通知横幅 -->
+<div class="update-banner" id="updateBanner">
+  <span class="update-icon">🔄</span>
+  <span class="update-msg" id="updateMsg">正在检查更新...</span>
+  <div class="update-actions" id="updateActions"></div>
+  <span class="update-close" onclick="dismissUpdateBanner()">&times;</span>
+</div>
 
 <!-- macOS Title Bar -->
 <div class="macos-titlebar" id="titleBar">
@@ -597,6 +857,7 @@ body.light-theme .status-btn.done { color: #059669; }
   <!-- 记事本模式按钮 -->
   <div id="notepadModeBtns" style="display:none;">
     <button class="mode-switch-btn active" id="modeSwitchBtn" onclick="toggleMode()" title="切换回计划模式">切换模式</button>
+    <button class="small-window-btn" id="smallWindowBtn" onclick="toggleSmallWindowMode()" title="小窗模式">&#8601;</button>
     <button class="settings-btn" onclick="toggleSettings()" title="设置">&#9881;</button>
     <button class="export-btn" onclick="toggleNotepadIOPanel()" title="导入/导出">&#8615;</button>
   </div>
@@ -638,6 +899,99 @@ body.light-theme .status-btn.done { color: #059669; }
       <span class="hotkey-hint">双击唤起</span>
     </div>
   </div>
+  <div class="hotkey-section">
+    <div class="settings-label">小窗模式</div>
+    <div class="hotkey-row">
+      <span class="hotkey-label">快捷键</span>
+      <div class="hotkey-slot" id="smallHotkeySlot1" onclick="startRecordSmallHotkey(1)" title="点击录制第一个键">`</div>
+      <span class="hotkey-plus">+</span>
+      <div class="hotkey-slot" id="smallHotkeySlot2" onclick="startRecordSmallHotkey(2)" title="点击录制第二个键">1</div>
+      <span class="hotkey-hint">切换小窗/大窗</span>
+    </div>
+  </div>
+  <div class="hotkey-section">
+    <div class="settings-label">快速输入日期</div>
+    <div class="hotkey-row">
+      <span class="hotkey-label">快捷键</span>
+      <div class="hotkey-slot" id="dateInputHotkeySlot" onclick="startRecordDateInputHotkey()" title="点击录制功能键">F9</div>
+      <span class="hotkey-hint">yyyyMMdd</span>
+    </div>
+  </div>
+  <div class="hotkey-section">
+    <div class="settings-label">Base64 转换</div>
+    <div class="hotkey-row">
+      <span class="hotkey-label">快捷键</span>
+      <div class="hotkey-slot" id="b64HotkeyCtrl" onclick="toggleB64ModKey('ctrl')" title="Ctrl 修饰键">Ctrl</div>
+      <span class="hotkey-plus">+</span>
+      <div class="hotkey-slot" id="b64HotkeyKey" onclick="startRecordB64Hotkey()" title="点击录制按键">R</div>
+      <span class="hotkey-hint">编码/解码</span>
+    </div>
+  </div>
+    <div class="hotkey-section">
+    <div class="settings-label">翻译快捷键</div>
+    <div class="translate-hotkey-row" id="transHotkeyRow1">
+      <span class="hotkey-label">快捷键1</span>
+      <select class="trans-mod-select" id="transMod1" onchange="saveTransHotkeyConfig()">
+        <option value="ctrl">Ctrl</option>
+        <option value="alt">Alt</option>
+      </select>
+      <span class="hotkey-plus">+</span>
+      <div class="hotkey-slot" id="transHotkeyKey1" onclick="startRecordTransHotkey(1)" title="点击录制按键">1</div>
+      <span class="hotkey-hint">→</span>
+      <select class="trans-lang-select" id="transLang1" onchange="saveTransHotkeyConfig()">
+        <option value="zh">中文</option>
+        <option value="en">英文</option>
+        <option value="kor">韩语</option>
+        <option value="jp">日语</option>
+        <option value="ru">俄语</option>
+      </select>
+    </div>
+    <div class="translate-hotkey-row" id="transHotkeyRow2">
+      <span class="hotkey-label">快捷键2</span>
+      <select class="trans-mod-select" id="transMod2" onchange="saveTransHotkeyConfig()">
+        <option value="ctrl">Ctrl</option>
+        <option value="alt">Alt</option>
+      </select>
+      <span class="hotkey-plus">+</span>
+      <div class="hotkey-slot" id="transHotkeyKey2" onclick="startRecordTransHotkey(2)" title="点击录制按键">2</div>
+      <span class="hotkey-hint">→</span>
+      <select class="trans-lang-select" id="transLang2" onchange="saveTransHotkeyConfig()">
+        <option value="en">英文</option>
+        <option value="zh">中文</option>
+        <option value="kor">韩语</option>
+        <option value="jp">日语</option>
+        <option value="ru">俄语</option>
+      </select>
+    </div>
+  </div>
+  <div class="hotkey-section">
+    <div class="settings-label">翻译引擎</div>
+    <select class="trans-lang-select" id="transEngine" onchange="onTransEngineChange(this.value)">
+      <option value="baidu">百度翻译</option>
+      <option value="google">Google 翻译</option>
+    </select>
+    <span id="proxyStatus" class="proxy-status"></span>
+    <button class="proxy-test-btn" id="proxyTestBtn" onclick="testProxyConnection()" style="display:none;">测试代理连接</button>
+    <div id="proxyHint" class="proxy-hint"></div>
+  </div>
+  <div class="hotkey-section">
+    <div class="settings-label">桌面宠物 <span class="pet-hint">双击重命名</span></div>
+    <div class="pet-grid" id="petGrid"></div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+      <span style="font-size:11px;color:var(--text-secondary,#94a3b8);">宠物大小</span>
+      <input type="range" id="petScaleSlider" min="50" max="200" value="100" step="10"
+        style="flex:1;accent-color:var(--accent-color,#a5b4fc);height:4px;"
+        oninput="onPetScaleChange(this.value)">
+      <span id="petScaleLabel" style="font-size:11px;color:var(--body-text-color,#e2e8f0);min-width:32px;text-align:right;">100%</span>
+    </div>
+  </div>
+  <div class="hotkey-section">
+    <div class="settings-label">版本</div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span style="font-size:13px;color:var(--body-text-color,#e2e8f0);font-weight:500;" id="versionDisplay">加载中...</span>
+      <button class="update-btn primary" onclick="checkForUpdatesFromSettings()" style="font-size:12px;padding:4px 14px;cursor:pointer;">检查更新</button>
+    </div>
+  </div>
 </div>
 
 <!-- Header -->
@@ -647,11 +1001,29 @@ body.light-theme .status-btn.done { color: #059669; }
       <h1 id="mainTitle"><img src="app-icon.png"> 周计划待办</h1>
       <button class="title-rename-btn" onclick="startEditMainTitle()" title="修改标题">&#9999;</button>
       <div class="week-info" id="weekInfo"></div>
+      <div class="header-cal-wrap">
+        <button class="header-cal-btn" onclick="toggleWeekCalendar()" title="选择日期，快速跳转至该周">&#128197;</button>
+        <div class="week-cal-popup" id="weekCalPopup">
+          <div class="week-cal-header">
+            <button class="week-cal-nav" onclick="weekCalChangeYear(-1)">«</button>
+            <button class="week-cal-nav" onclick="weekCalChangeMonth(-1)">‹</button>
+            <span class="week-cal-title" id="weekCalTitle"></span>
+            <button class="week-cal-nav" onclick="weekCalChangeMonth(1)">›</button>
+            <button class="week-cal-nav" onclick="weekCalChangeYear(1)">»</button>
+          </div>
+          <div class="week-cal-weekdays">
+            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+          </div>
+          <div class="week-cal-days" id="weekCalDays"></div>
+        </div>
+      </div>
     </div>
-    <div class="week-nav">
-      <button class="btn-week" onclick="changeWeek(-1)">< 上周</button>
-      <button class="btn-week" onclick="goThisWeek()">本周</button>
-      <button class="btn-week" onclick="changeWeek(1)">下周 ></button>
+    <div class="week-nav-container">
+      <div class="week-nav">
+        <button class="btn-week" onclick="changeWeek(-1)">< 上周</button>
+        <button class="btn-week" onclick="goThisWeek()">本周</button>
+        <button class="btn-week" onclick="changeWeek(1)">下周 ></button>
+      </div>
     </div>
     <button class="notebook-mgr-btn" id="notebookMgrBtn" onclick="toggleNotebookPanel()" title="笔记本管理" style="display:none;">&#128214;</button>
   </div>
@@ -770,10 +1142,23 @@ body.light-theme .status-btn.done { color: #059669; }
     <button class="img-ctxitem" onclick="deleteSelectedImg()">删除图片</button>
   </div>
 
+  <!-- Text Selection Context Menu -->
+  <div class="text-ctxmenu" id="textCtxMenu">
+    <button class="img-ctxitem" onclick="encodeToBase64()">编码为 Base64</button>
+    <button class="img-ctxitem" onclick="decodeFromBase64()">解码 Base64</button>
+    <div class="ctx-sep"></div>
+    <button class="img-ctxitem" id="ctxTranslateZh" onclick="translateSelection('zh')">翻译为中文</button>
+    <button class="img-ctxitem" id="ctxTranslateEn" onclick="translateSelection('en')">翻译为英文</button>
+    <button class="img-ctxitem" id="ctxTranslateKor" onclick="translateSelection('kor')">翻译为韩语</button>
+    <button class="img-ctxitem" id="ctxTranslateJp" onclick="translateSelection('jp')">翻译为日语</button>
+    <button class="img-ctxitem" id="ctxTranslateRu" onclick="translateSelection('ru')">翻译为俄语</button>
+  </div>
+
 <div class="app-footer">周计划待办 v2.0 | Electron 桌面应用</div>
 
 
 <script type="text/javascript">
+const { ipcRenderer } = require('electron');
 
 // ============================================================
 //  macOS Style Dialog Functions
@@ -831,6 +1216,28 @@ function windowMinimize() { ipc.send('window-minimize'); }
 function windowMaximize() { ipc.send('window-maximize'); }
 async function windowClose() { if (!await checkNotepadSaved('退出')) return; ipc.send('window-close'); }
 
+function setSmallWindowUI(enabled) {
+  isSmallWindowMode = !!enabled;
+  document.body.classList.toggle('small-window-mode', isSmallWindowMode);
+  var btn = document.getElementById('smallWindowBtn');
+  if (btn) {
+    btn.innerHTML = isSmallWindowMode ? '&#8599;' : '&#8601;';
+    btn.title = isSmallWindowMode ? '恢复大窗' : '小窗模式';
+  }
+  var editor = document.getElementById('notepadEditor');
+  if (editor && currentMode === 'notepad') setTimeout(function(){ editor.focus(); }, 80);
+}
+
+function toggleSmallWindowMode() {
+  if (currentMode !== 'notepad') return;
+  if (isSmallWindowMode) ipc.send('exit-small-window-mode');
+  else ipc.send('enter-small-window-mode');
+}
+
+ipc.on('small-window-mode-changed', function(_event, enabled) {
+  setSmallWindowUI(enabled);
+});
+
 // ============================================================
 //  数据存储：localStorage
 // ============================================================
@@ -865,6 +1272,7 @@ function saveWeekTasks(tasks) {
 const STATUS_ORDER = { pending: 0, processing: 1, done: 2 };
 let currentFilter = 'all';
 let currentWeekOffset = 0;
+let _weekCalYear = 0, _weekCalMonth = 0;
 
 // ============================================================
 //  工具函数
@@ -1033,6 +1441,11 @@ function applyTheme(themeId) {
 function toggleSettings() {
   const panel = document.getElementById('settingsPanel');
   panel.classList.toggle('show');
+  if (panel.classList.contains('show')) {
+    ipc.invoke('get-app-version').then(function(v) {
+      document.getElementById('versionDisplay').textContent = 'v' + v;
+    }).catch(function() {});
+  }
 }
 function closeSettings(e) {
   if (!e.target.closest('.settings-panel') && !e.target.closest('.settings-btn')) {
@@ -1045,6 +1458,23 @@ document.addEventListener('click', closeSettings);
 const HOTKEY_STORAGE_KEY = 'hotkey_config';
 let recordingSlot = null; // 当前正在录制的槽位 (1 或 2)
 let defaultHotkeys = { key1: '`', key2: '`' };
+const DATE_INPUT_HOTKEY_STORAGE_KEY = 'date_input_hotkey_config';
+const DEFAULT_DATE_INPUT_HOTKEY = 'F9';
+const DATE_INPUT_ALLOWED_KEYS = new Set(['F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12']);
+let recordingDateInputHotkey = false;
+
+function getDateInputHotkeyConfig() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DATE_INPUT_HOTKEY_STORAGE_KEY));
+    const key = String(typeof saved === 'string' ? saved : (saved && saved.key) || '').toUpperCase();
+    if (DATE_INPUT_ALLOWED_KEYS.has(key)) return { key };
+  } catch (e) {}
+  return { key: DEFAULT_DATE_INPUT_HOTKEY };
+}
+
+function isDateInputHotkey(keyName) {
+  return String(keyName || '').toUpperCase() === getDateInputHotkeyConfig().key;
+}
 
 // Electron globalShortcut 支持的按键白名单（排除不可用的特殊键）
 const SUPPORTED_KEYS = new Set([
@@ -1074,7 +1504,13 @@ function getKeyNameDisplay(code) {
 function getHotkeyConfig() {
   try {
     const saved = localStorage.getItem(HOTKEY_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : { ...defaultHotkeys };
+    const config = saved ? JSON.parse(saved) : { ...defaultHotkeys };
+    if (isDateInputHotkey(config.key1) || isDateInputHotkey(config.key2)) {
+      const fallback = { ...defaultHotkeys };
+      localStorage.setItem(HOTKEY_STORAGE_KEY, JSON.stringify(fallback));
+      return fallback;
+    }
+    return config;
   } catch { return { ...defaultHotkeys }; }
 }
 
@@ -1105,6 +1541,8 @@ function startRecordHotkey(slot) {
   
   // 停止之前的录制
   stopRecordHotkey();
+  if (typeof stopRecordSmallHotkey === 'function') stopRecordSmallHotkey();
+  if (typeof stopRecordDateInputHotkey === 'function') stopRecordDateInputHotkey();
   
   recordingSlot = slot;
   var el = document.getElementById('hotkeySlot' + slot);
@@ -1132,6 +1570,28 @@ function stopRecordHotkey() {
       ipc.send('resume-hotkeys');
     }
   }
+}
+
+function normalizeHotkeyEvent(e) {
+  let keyName = '';
+  if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    keyName = e.code.replace('Digit', '').replace('Key', '');
+    var _sm = {'Backquote':'`','Minus':'-','Equal':'=','BracketLeft':'[','BracketRight':']','Backslash':'\\','Semicolon':';','Quote':"'",'Comma':',','Period':'.','Slash':'/','Space':'Space','Enter':'Enter','Tab':'Tab','Backspace':'Backspace','Delete':'Delete','Insert':'Insert','Home':'Home','End':'End','PageUp':'PageUp','PageDown':'PageDown','ArrowUp':'ArrowUp','ArrowDown':'ArrowDown','ArrowLeft':'ArrowLeft','ArrowRight':'ArrowRight'};
+    if (_sm[keyName]) keyName = _sm[keyName];
+    else if (/^[A-Z]$/.test(keyName)) keyName = keyName.toUpperCase();
+    else if (/^[0-9]$/.test(keyName)) keyName = keyName;
+    else keyName = e.key;
+  } else if (e.metaKey || (e.ctrlKey && process.platform === 'win32')) {
+    keyName = 'Super';
+  } else if (e.altKey) {
+    keyName = 'Alt';
+  } else if (e.shiftKey && ['Tab','Enter','Space','Escape'].includes(e.key)) {
+    keyName = e.key === 'Escape' ? 'Escape' : e.key;
+  } else if (/^F\d{1,2}$/.test(e.key)) {
+    keyName = e.key;
+  }
+  if (!keyName) keyName = e.code.replace('Digit','').replace('Key','');
+  return keyName;
 }
 
 // 全局键盘事件监听（捕获按键）
@@ -1167,6 +1627,12 @@ document.addEventListener('keydown', function(e) {
     // 尝试从 code 推断
     keyName = e.code.replace('Digit','').replace('Key','');
   }
+
+  if (isDateInputHotkey(keyName)) {
+    stopRecordHotkey();
+    showMacAlert(getDateInputHotkeyConfig().key + ' 已用于快速输入当前日期，请选择其他按键', '快捷键冲突');
+    return;
+  }
   
   // 验证是否支持
   if (!SUPPORTED_KEYS.has(keyName)) {
@@ -1199,6 +1665,432 @@ document.addEventListener('mousedown', function(e) {
 (function initHotkeySettings() {
   const cfg = getHotkeyConfig();
   refreshHotkeyDisplay(cfg);
+  if (typeof ipc !== 'undefined' && ipc.send) {
+    ipc.send('update-hotkey', cfg.key1 || '`', cfg.key2 || '`');
+  }
+})();
+
+// ===== 小窗模式快捷键设置（双键组合） =====
+const SMALL_HOTKEY_STORAGE_KEY = 'small_window_hotkey_config';
+let recordingSmallHotkeySlot = null;
+let defaultSmallHotkeys = { key1: '`', key2: '1' };
+
+function getSmallHotkeyConfig() {
+  try {
+    const saved = localStorage.getItem(SMALL_HOTKEY_STORAGE_KEY);
+    const config = saved ? JSON.parse(saved) : { ...defaultSmallHotkeys };
+    if (isDateInputHotkey(config.key1) || isDateInputHotkey(config.key2)) {
+      const fallback = { ...defaultSmallHotkeys };
+      localStorage.setItem(SMALL_HOTKEY_STORAGE_KEY, JSON.stringify(fallback));
+      return fallback;
+    }
+    return config;
+  } catch { return { ...defaultSmallHotkeys }; }
+}
+
+function saveSmallHotkeyConfig(config) {
+  localStorage.setItem(SMALL_HOTKEY_STORAGE_KEY, JSON.stringify(config));
+  if (typeof ipc !== 'undefined' && ipc.send) {
+    ipc.send('update-small-window-hotkey', config.key1 || '`', config.key2 || '1');
+  }
+  refreshSmallHotkeyDisplay(config);
+}
+
+function refreshSmallHotkeyDisplay(config) {
+  const c = config || getSmallHotkeyConfig();
+  var s1 = document.getElementById('smallHotkeySlot1');
+  var s2 = document.getElementById('smallHotkeySlot2');
+  if (s1) s1.textContent = getKeyNameDisplay(c.key1);
+  if (s2) s2.textContent = getKeyNameDisplay(c.key2);
+}
+
+function startRecordSmallHotkey(slot) {
+  if (recordingSmallHotkeySlot === slot) { stopRecordSmallHotkey(); return; }
+  stopRecordHotkey();
+  stopRecordSmallHotkey();
+  if (typeof stopRecordDateInputHotkey === 'function') stopRecordDateInputHotkey();
+  recordingSmallHotkeySlot = slot;
+  var el = document.getElementById('smallHotkeySlot' + slot);
+  if (el) { el.classList.add('recording'); el.textContent = '\u2026'; }
+  if (typeof ipc !== 'undefined' && ipc.send) ipc.send('pause-hotkeys');
+}
+
+function stopRecordSmallHotkey() {
+  if (!recordingSmallHotkeySlot) return;
+  var el = document.getElementById('smallHotkeySlot' + recordingSmallHotkeySlot);
+  if (el) el.classList.remove('recording');
+  var cfg = getSmallHotkeyConfig();
+  if (el) el.textContent = getKeyNameDisplay(cfg['key' + recordingSmallHotkeySlot]);
+  recordingSmallHotkeySlot = null;
+  if (typeof ipc !== 'undefined' && ipc.send) ipc.send('resume-hotkeys');
+}
+
+document.addEventListener('keydown', function(e) {
+  if (!recordingSmallHotkeySlot) return;
+  e.preventDefault();
+  e.stopPropagation();
+  let keyName = normalizeHotkeyEvent(e);
+  if (isDateInputHotkey(keyName)) {
+    stopRecordSmallHotkey();
+    showMacAlert(getDateInputHotkeyConfig().key + ' 已用于快速输入当前日期，请选择其他按键', '快捷键冲突');
+    return;
+  }
+  if (!SUPPORTED_KEYS.has(keyName)) {
+    stopRecordSmallHotkey();
+    if (typeof showMacAlert === 'function') showMacAlert(`"${keyName}" 键不支持作为快捷键\n请选择字母、数字、功能键或常用符号`, '提示');
+    return;
+  }
+  var cfg = getSmallHotkeyConfig();
+  cfg['key' + recordingSmallHotkeySlot] = keyName;
+  saveSmallHotkeyConfig(cfg);
+  stopRecordSmallHotkey();
+}, true);
+
+document.addEventListener('mousedown', function(e) {
+  if (!recordingSmallHotkeySlot) return;
+  const slotEl = document.getElementById('smallHotkeySlot' + recordingSmallHotkeySlot);
+  if (slotEl && !slotEl.contains(e.target)) stopRecordSmallHotkey();
+});
+
+(function initSmallHotkeySettings() {
+  const cfg = getSmallHotkeyConfig();
+  refreshSmallHotkeyDisplay(cfg);
+  if (typeof ipc !== 'undefined' && ipc.send) ipc.send('update-small-window-hotkey', cfg.key1 || '`', cfg.key2 || '1');
+})();
+
+// ===== 快速输入日期快捷键 =====
+function saveDateInputHotkeyConfig(config) {
+  localStorage.setItem(DATE_INPUT_HOTKEY_STORAGE_KEY, JSON.stringify(config));
+  refreshDateInputHotkeyDisplay(config);
+  if (typeof ipc !== 'undefined' && ipc.send) ipc.send('update-date-input-hotkey', config.key);
+}
+
+function refreshDateInputHotkeyDisplay(config) {
+  const cfg = config || getDateInputHotkeyConfig();
+  const slot = document.getElementById('dateInputHotkeySlot');
+  if (slot) slot.textContent = cfg.key;
+}
+
+function startRecordDateInputHotkey() {
+  if (recordingDateInputHotkey) { stopRecordDateInputHotkey(); return; }
+  stopRecordHotkey();
+  stopRecordSmallHotkey();
+  if (typeof stopRecordB64Hotkey === 'function') stopRecordB64Hotkey();
+  if (typeof stopRecordTransHotkey === 'function') stopRecordTransHotkey();
+  recordingDateInputHotkey = true;
+  const slot = document.getElementById('dateInputHotkeySlot');
+  if (slot) { slot.classList.add('recording'); slot.textContent = '\u2026'; }
+  if (typeof ipc !== 'undefined' && ipc.send) ipc.send('pause-hotkeys');
+}
+
+function stopRecordDateInputHotkey() {
+  if (!recordingDateInputHotkey) return;
+  const slot = document.getElementById('dateInputHotkeySlot');
+  if (slot) slot.classList.remove('recording');
+  recordingDateInputHotkey = false;
+  refreshDateInputHotkeyDisplay();
+  if (typeof ipc !== 'undefined' && ipc.send) ipc.send('resume-hotkeys');
+}
+
+document.addEventListener('keydown', function(e) {
+  if (!recordingDateInputHotkey) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const keyName = String(e.key || '').toUpperCase();
+  if (!DATE_INPUT_ALLOWED_KEYS.has(keyName)) {
+    stopRecordDateInputHotkey();
+    showMacAlert('快速输入日期仅支持 F1-F12 功能键', '提示');
+    return;
+  }
+  const hotkey = getHotkeyConfig();
+  const smallHotkey = getSmallHotkeyConfig();
+  const occupied = [hotkey.key1, hotkey.key2, smallHotkey.key1, smallHotkey.key2]
+    .some(key => String(key || '').toUpperCase() === keyName);
+  if (occupied) {
+    stopRecordDateInputHotkey();
+    showMacAlert(keyName + ' 已被快速唤起或小窗模式使用，请选择其他按键', '快捷键冲突');
+    return;
+  }
+  saveDateInputHotkeyConfig({ key: keyName });
+  stopRecordDateInputHotkey();
+}, true);
+
+document.addEventListener('mousedown', function(e) {
+  if (!recordingDateInputHotkey) return;
+  const slot = document.getElementById('dateInputHotkeySlot');
+  if (slot && !slot.contains(e.target)) stopRecordDateInputHotkey();
+});
+
+(function initDateInputHotkeySettings() {
+  const cfg = getDateInputHotkeyConfig();
+  refreshDateInputHotkeyDisplay(cfg);
+  if (typeof ipc !== 'undefined' && ipc.send) ipc.send('update-date-input-hotkey', cfg.key);
+})();
+
+// ===== Base64 快捷键设置 =====
+const B64_HOTKEY_KEY = 'b64_hotkey_config';
+let recordingB64Hotkey = false;
+
+// 默认 Base64 快捷键：Ctrl+T（避免与翻译快捷键 Ctrl+R 冲突）
+var defaultB64Hotkey = { key: 'r' };
+
+function getB64HotkeyConfig() {
+  try {
+    var saved = localStorage.getItem(B64_HOTKEY_KEY);
+    return saved ? JSON.parse(saved) : { key: defaultB64Hotkey.key };
+  } catch(e) { return { key: defaultB64Hotkey.key }; }
+}
+
+function saveB64HotkeyConfig(config) {
+  localStorage.setItem(B64_HOTKEY_KEY, JSON.stringify(config));
+  refreshB64HotkeyDisplay(config);
+}
+
+function refreshB64HotkeyDisplay(config) {
+  var c = config || getB64HotkeyConfig();
+  document.getElementById('b64HotkeyKey').textContent = getKeyNameDisplay(c.key).toUpperCase();
+}
+
+// 切换 Ctrl/Alt 修饰键（目前仅支持 Ctrl）
+function toggleB64ModKey(type) {
+  // 暂时只支持 Ctrl，点击无效果，仅视觉反馈
+  showMacAlert('Base64 快捷键固定使用 Ctrl 修饰键', '提示');
+}
+
+// 开始录制 Base64 快捷键
+function startRecordB64Hotkey() {
+  if (recordingB64Hotkey) {
+    stopRecordB64Hotkey();
+    return;
+  }
+  // 如果唤起快捷键正在录制，先停止
+  stopRecordHotkey();
+  stopRecordDateInputHotkey();
+
+  recordingB64Hotkey = true;
+  var el = document.getElementById('b64HotkeyKey');
+  el.classList.add('recording');
+  el.textContent = '\u2026';
+}
+
+function stopRecordB64Hotkey() {
+  if (recordingB64Hotkey) {
+    var el = document.getElementById('b64HotkeyKey');
+    el.classList.remove('recording');
+    var cfg = getB64HotkeyConfig();
+    el.textContent = getKeyNameDisplay(cfg.key).toUpperCase();
+    recordingB64Hotkey = false;
+  }
+}
+
+// 在全局 keydown 中处理 Base64 快捷键录制
+(function initB64HotkeyRecorder() {
+  var origHandler = null;
+  document.addEventListener('keydown', function(e) {
+    if (!recordingB64Hotkey) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    var keyName = '';
+    if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      keyName = e.key.toLowerCase();
+    } else if (/^F\d{1,2}$/.test(e.key)) {
+      keyName = e.key;
+    }
+
+    if (!keyName) { stopRecordB64Hotkey(); return; }
+
+    // 禁止使用与现有功能冲突的按键
+    var blocked = ['z','s','b','i','f','h','c','v','a'];
+    if (blocked.includes(keyName)) {
+      showMacAlert('该按键与编辑器内置快捷键冲突，请选择其他按键', '提示');
+      stopRecordB64Hotkey();
+      return;
+    }
+
+    var cfg = { key: keyName };
+    saveB64HotkeyConfig(cfg);
+    stopRecordB64Hotkey();
+  });
+})();
+
+// 点击其他地方停止录制
+document.addEventListener('mousedown', function(e) {
+  if (!recordingB64Hotkey) return;
+  var slotEl = document.getElementById('b64HotkeyKey');
+  if (!slotEl.contains(e.target)) {
+    stopRecordB64Hotkey();
+  }
+});
+
+// 初始化 Base64 快捷键显示
+(function initB64HotkeySettings() {
+  refreshB64HotkeyDisplay();
+})();
+
+// ============================================================
+//  翻译快捷键设置
+// ============================================================
+const TRANS_HOTKEY_KEY = 'trans_hotkey_config';
+
+function getTransHotkeyConfig() {
+  try {
+    var d = JSON.parse(localStorage.getItem(TRANS_HOTKEY_KEY));
+    if (d && d[0] && d[1]) return d;
+  } catch(e) {}
+  // 默认值：Ctrl+1→中文，Ctrl+2→英文
+  return [
+    { mod: 'ctrl', key: '1', lang: 'zh' },
+    { mod: 'ctrl', key: '2', lang: 'en' }
+  ];
+}
+
+function saveTransHotkeyConfig() {
+  var cfg = [
+    { mod: document.getElementById('transMod1').value, key: (document.getElementById('transHotkeyKey1').textContent||'1').toLowerCase(), lang: document.getElementById('transLang1').value },
+    { mod: document.getElementById('transMod2').value, key: (document.getElementById('transHotkeyKey2').textContent||'2').toLowerCase(), lang: document.getElementById('transLang2').value }
+  ];
+
+  // 冲突检测：两个翻译快捷键相同
+  if (cfg[0].mod === cfg[1].mod && cfg[0].key === cfg[1].key) {
+    showMacAlert('两个翻译快捷键不能相同！\n请修改其中一个。', '冲突警告');
+    refreshTransHotkeyDisplay();
+    return;
+  }
+
+  // 冲突检测：与 Base64 快捷键冲突 → 弹窗提示
+  var b64Cfg = getB64HotkeyConfig();
+  if (b64Cfg && b64Cfg.key) {
+    var b64Mod = b64Cfg.ctrl ? 'ctrl' : '';
+    var b64Key = b64Cfg.key.toLowerCase();
+    for (var i = 0; i < cfg.length; i++) {
+      if (cfg[i].mod === b64Mod && cfg[i].key === b64Key) {
+        showMacAlert('翻译快捷键 ' + (i+1) + ' 与 Base64 快捷键（Ctrl+' + b64Key.toUpperCase() + '）冲突！\n请修改其中一个。', '冲突警告');
+        refreshTransHotkeyDisplay();
+        return;
+      }
+    }
+  }
+
+  // 冲突检测：与唤起快捷键冲突（同键双击）
+  // 唤起快捷键存在 globalShortcut 中，这里只做基本提示
+
+  localStorage.setItem(TRANS_HOTKEY_KEY, JSON.stringify(cfg));
+  refreshTransHotkeyDisplay();
+}
+
+function refreshTransHotkeyDisplay() {
+  var cfg = getTransHotkeyConfig();
+  var modNames = { tab: 'Tab', ctrl: 'Ctrl', alt: 'Alt' };
+  document.getElementById('transMod1').value = cfg[0].mod;
+  document.getElementById('transHotkeyKey1').textContent = cfg[0].key.toUpperCase();
+  document.getElementById('transLang1').value = cfg[0].lang;
+  document.getElementById('transMod2').value = cfg[1].mod;
+  document.getElementById('transHotkeyKey2').textContent = cfg[1].key.toUpperCase();
+  document.getElementById('transLang2').value = cfg[1].lang;
+}
+
+// 录制翻译快捷键按键
+var recordingTransSlot = 0; // 0=未录制, 1=slot1, 2=slot2
+
+function startRecordTransHotkey(slot) {
+  stopRecordDateInputHotkey();
+  recordingTransSlot = slot;
+  var el = document.getElementById('transHotkeyKey' + slot);
+  el.classList.add('recording');
+  el.textContent = '...';
+  // 暂停 Base64 录制（避免冲突）
+  stopRecordB64Hotkey();
+}
+
+function stopRecordTransHotkey() {
+  if (recordingTransSlot) {
+    var el = document.getElementById('transHotkeyKey' + recordingTransSlot);
+    el.classList.remove('recording');
+    var cfg = getTransHotkeyConfig();
+    var slotIdx = recordingTransSlot - 1;
+    el.textContent = getKeyNameDisplay(cfg[slotIdx].key).toUpperCase();
+    recordingTransSlot = 0;
+  }
+}
+
+// 在全局 keydown 中处理翻译快捷键录制
+(function initTransHotkeyRecorder() {
+  document.addEventListener('keydown', function(e) {
+    if (!recordingTransSlot) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    var keyName = '';
+    if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      keyName = e.key.toLowerCase();
+    } else if (/^F\d{1,2}$/.test(e.key)) {
+      keyName = e.key;
+    }
+
+    if (!keyName) { stopRecordTransHotkey(); return; }
+
+    var slotIdx = recordingTransSlot - 1;
+    var cfg = getTransHotkeyConfig();
+    cfg[slotIdx].key = keyName;
+    localStorage.setItem(TRANS_HOTKEY_KEY, JSON.stringify(cfg));
+    stopRecordTransHotkey();
+  });
+})();
+
+// 点击其他地方停止录制
+document.addEventListener('mousedown', function(e) {
+  if (!recordingTransSlot) return;
+  var row1 = document.getElementById('transHotkeyRow1');
+  var row2 = document.getElementById('transHotkeyRow2');
+  if (!row1.contains(e.target) && !row2.contains(e.target)) {
+    stopRecordTransHotkey();
+  }
+});
+
+// 初始化翻译快捷键显示
+(function initTransHotkeySettings() {
+  refreshTransHotkeyDisplay();
+})();
+
+// 在记事本编辑器中监听翻译快捷键
+(function initTransHotkeyListener() {
+  var editor = document.getElementById('notepadEditor');
+  if (!editor) return;
+
+  editor.addEventListener('keydown', function(e) {
+    // 正在录制时忽略
+    if (recordingTransSlot) return;
+
+    // 必须至少有一个修饰键，否则不处理（避免拦截普通输入）
+    var hasMod = e.ctrlKey || e.metaKey || e.altKey;
+    if (!hasMod) return;
+
+    var cfg = getTransHotkeyConfig();
+    for (var i = 0; i < cfg.length; i++) {
+      var hk = cfg[i];
+      var modMatch = false;
+      if (hk.mod === 'ctrl' && (e.ctrlKey || e.metaKey) && !e.altKey) modMatch = true;
+      if (hk.mod === 'alt'  && e.altKey && !e.ctrlKey && !e.metaKey) modMatch = true;
+      if (!modMatch) continue;
+
+      if (e.key.toLowerCase() === hk.key.toLowerCase()) {
+        // 排除与 Base64 快捷键冲突
+        var b64Cfg = getB64HotkeyConfig();
+        if (b64Cfg && b64Cfg.ctrl && b64Cfg.key && hk.mod === 'ctrl' && e.key.toLowerCase() === b64Cfg.key.toLowerCase()) {
+          return;
+        }
+
+        e.preventDefault();
+        e.stopPropagation();
+        var sel = window.getSelection();
+        if (sel && !sel.isCollapsed) {
+          translateSelection(hk.lang);
+        }
+        return;
+      }
+    }
+  });
 })();
 
 // ===== Export Panel Toggle =====
@@ -1448,6 +2340,182 @@ function buildThemeOptions() {
     container.appendChild(swatch);
   });
 }
+// ===== 宠物设置 =====
+const PET_LIST = [
+  { id: 'codenono',  name: 'CodeNoNo',  sprite: 'spritesheet.webp',  needsDownload: false },
+  { id: 'doraemon',  name: 'Doraemon',  sprite: 'pet-doraemon.webp',  needsDownload: false },
+  { id: 'jinx',      name: 'Jinx',      sprite: 'pet-jinx.webp',      needsDownload: false },
+  { id: 'kabi',      name: '卡比兽',    sprite: 'pet-kabi.webp',      needsDownload: false },
+  { id: 'raze',      name: 'Raze Mini', sprite: 'pet-raze.webp',      needsDownload: false },
+  { id: 'pikachu',   name: 'Pikachu',   sprite: 'pet-pikachu.webp',   needsDownload: false },
+  { id: 'seraphine', name: '萨勒芬妮',  sprite: 'pet-seraphine.webp', needsDownload: false },
+  { id: 'teemo',     name: 'Bee Teemo', sprite: 'pet-teemo.webp',     needsDownload: false },
+];
+let currentPetId = localStorage.getItem('pet_id') || 'codenono';
+
+// 加载用户自定义名称
+PET_LIST.forEach(function(pet) {
+  var savedName = localStorage.getItem('pet_name_' + pet.id);
+  if (savedName) pet.name = savedName;
+});
+
+function buildPetOptions() {
+  const grid = document.getElementById('petGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  PET_LIST.forEach(pet => {
+    const btn = document.createElement('div');
+    btn.className = 'pet-icon-btn' + (pet.id === currentPetId ? ' active' : '');
+    btn.dataset.petId = pet.id;
+    // 缩略图：默认宠物从asar加载，其他异步获取缓存路径
+    var thumbEl = '<div class="pet-thumb" style="background-image:url(\'' + pet.sprite + '\')"></div>';
+    if (pet.needsDownload) {
+      // 先用sprite占位，异步加载缓存路径
+      thumbEl = '<div class="pet-thumb loading" data-pet-id="' + pet.id + '" style="background-image:url(\'' + pet.sprite + '\')"></div>';
+    }
+    btn.innerHTML = thumbEl + '<div class="pet-label">' + pet.name + '</div>';
+    btn.onclick = function() { selectPet(pet.id); };
+    // 双击名字进入行内重命名
+    btn.ondblclick = function(e) {
+      e.stopPropagation();
+      var label = btn.querySelector('.pet-label');
+      if (!label || label.contentEditable === 'true') return;
+      selectPet(pet.id);
+      label.contentEditable = 'true';
+      label.style.overflow = 'visible';
+      label.style.whiteSpace = 'nowrap';
+      label.focus();
+      // 选中全部文字
+      var range = document.createRange();
+      range.selectNodeContents(label);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      // 回车保存，Esc 取消，限制8字符
+      label.onkeydown = function(ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); finishRename(label, pet.id); }
+        if (ev.key === 'Escape') { ev.preventDefault(); cancelRename(label, pet.name); }
+        // 限制最多8个字符（英文/数字等单字符输入）
+        var text = (label.textContent || '');
+        if (text.length >= 8 && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey) {
+          ev.preventDefault();
+        }
+      };
+      // IME输入法等实时截断
+      label.oninput = function() {
+        var t = (label.textContent || '');
+        if (t.length > 8) {
+          label.textContent = t.slice(0, 8);
+          // 光标移到末尾
+          var rng = document.createRange();
+          rng.selectNodeContents(label);
+          rng.collapse(false);
+          var s = window.getSelection();
+          s.removeAllRanges();
+          s.addRange(rng);
+        }
+      };
+      // 粘贴时也截断到8字符
+      label.onpaste = function(ev) {
+        ev.preventDefault();
+        var clip = (ev.clipboardData || window.clipboardData).getData('text');
+        var combined = (label.textContent || '') + clip;
+        document.execCommand('insertText', false, combined.slice(0, 8 - (label.textContent || '').length));
+      };
+      label.onblur = function() {
+        setTimeout(function() { finishRename(label, pet.id); }, 80);
+      };
+    };
+    grid.appendChild(btn);
+  });
+  // 异步加载非默认宠物的缩略图缓存路径
+  loadPetThumbnails();
+}
+
+// 异步加载宠物缩略图（从缓存目录获取真实路径）
+function loadPetThumbnails() {
+  PET_LIST.forEach(function(pet) {
+    if (!pet.needsDownload) return;
+    ipc.invoke('get-pet-sprite-path', pet.id).then(function(cachePath) {
+      if (cachePath) {
+        var thumb = document.querySelector('.pet-thumb[data-pet-id="' + pet.id + '"]');
+        if (thumb) thumb.style.backgroundImage = 'url("' + cachePath.replace(/\\/g, '/') + '")';
+      }
+    }).catch(function() {});
+  });
+}
+
+function finishRename(label, petId) {
+  if (label.contentEditable !== 'true') return;
+  var newName = (label.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 8);
+  var pet = PET_LIST.find(function(p){return p.id===petId});
+  if (newName && pet && newName !== pet.name) {
+    pet.name = newName;
+    localStorage.setItem('pet_name_' + petId, newName);
+    // 通知宠物窗口更新显示名称
+    if (petId === currentPetId) {
+      try { ipcRenderer.send('pet-rename', newName); } catch(e) {}
+    }
+  }
+  label.contentEditable = 'false';
+  label.style.overflow = '';
+  label.style.whiteSpace = '';
+  // 确保文字回写正确
+  if (pet) label.textContent = pet.name;
+}
+
+function cancelRename(label, oldName) {
+  label.contentEditable = 'false';
+  label.style.overflow = '';
+  label.style.whiteSpace = '';
+  label.textContent = oldName;
+}
+
+function updatePetCurName() {
+  // no-op, kept for compatibility
+}
+
+function togglePetRename() { /* deprecated, inline edit via dblclick */ }
+function hidePetRenameInput() { /* deprecated */ }
+
+function savePetRename() { /* deprecated, use finishRename */ }
+
+function selectPet(petId) {
+  currentPetId = petId;
+  localStorage.setItem('pet_id', petId);
+  // 更新图标网格高亮
+  var grid = document.getElementById('petGrid');
+  if (grid) {
+    var btns = grid.querySelectorAll('.pet-icon-btn');
+    btns.forEach(function(b) {
+      b.classList.toggle('active', b.dataset.petId === petId);
+    });
+  }
+  // 非默认宠物：先确保精灵图已下载
+  var pet = PET_LIST.find(function(p){return p.id===petId});
+  if (pet && pet.needsDownload) {
+    ipc.invoke('get-pet-sprite-path', petId).then(function() {
+      // 下载完成（或已有缓存），通知宠物窗口切换
+      try { ipc.send('pet-switch', petId); } catch(e) {}
+    }).catch(function() {
+      // 下载失败也尝试切换（宠物窗口会回退默认）
+      try { ipc.send('pet-switch', petId); } catch(e) {}
+    });
+  } else {
+    // 默认宠物，直接切换
+    try { ipc.send('pet-switch', petId); } catch(e) {}
+  }
+}
+
+function onPetScaleChange(val) {
+  var scale = parseInt(val) / 100;
+  document.getElementById('petScaleLabel').textContent = val + '%';
+  try { ipc.send('pet-set-scale', scale); } catch(e) {}
+}
+
+// 初始化宠物设置
+buildPetOptions();
+
 // ============================================================
 function sortTasks(arr) {
   return [...arr].sort((a, b) => {
@@ -2247,6 +3315,117 @@ function resetFilters() {
     b.className = (b.dataset.filter === 'all') ? 'filter-btn active' : 'filter-btn');
 }
 
+function toggleWeekCalendar() {
+  var popup = document.getElementById('weekCalPopup');
+  if (!popup) return;
+  if (popup.classList.contains('show')) {
+    popup.classList.remove('show');
+    return;
+  }
+  // 初始化日历为当前选中周的月份
+  var range = getWeekRange(currentWeekOffset);
+  var parts = range.start.split('-');
+  _weekCalYear = parseInt(parts[0]);
+  _weekCalMonth = parseInt(parts[1]) - 1;
+  renderWeekCalendar();
+  popup.classList.add('show');
+}
+
+function renderWeekCalendar() {
+  var title = document.getElementById('weekCalTitle');
+  var daysEl = document.getElementById('weekCalDays');
+  if (!title || !daysEl) return;
+  var monthNames = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  title.textContent = _weekCalYear + '年 ' + monthNames[_weekCalMonth];
+
+  var firstDay = new Date(_weekCalYear, _weekCalMonth, 1);
+  var startDow = firstDay.getDay(); // 0=Sun
+  var daysInMonth = new Date(_weekCalYear, _weekCalMonth + 1, 0).getDate();
+  var prevMonthDays = new Date(_weekCalYear, _weekCalMonth, 0).getDate();
+
+  // 当前周的周一日期（用于高亮）
+  var range = getWeekRange(currentWeekOffset);
+  var curParts = range.start.split('-');
+  var curMon = new Date(parseInt(curParts[0]), parseInt(curParts[1])-1, parseInt(curParts[2]));
+
+  // 今天
+  var today = new Date();
+  today.setHours(0,0,0,0);
+
+  var html = '';
+  // 上个月的填充
+  var sDow = (startDow === 0) ? 6 : startDow - 1; // 转成周一=0
+  for (var i = sDow - 1; i >= 0; i--) {
+    var d = prevMonthDays - i;
+    html += '<span class="week-cal-day other-month">' + d + '</span>';
+  }
+  // 本月
+  for (var d = 1; d <= daysInMonth; d++) {
+    var cls = 'week-cal-day';
+    var thisDate = new Date(_weekCalYear, _weekCalMonth, d);
+    thisDate.setHours(0,0,0,0);
+    // 是否今天
+    if (thisDate.getTime() === today.getTime()) cls += ' today';
+    // 是否在当前选中周
+    var thisMonday = new Date(thisDate);
+    var dow2 = thisDate.getDay();
+    var diff2 = thisDate.getDate() - dow2 + (dow2 === 0 ? -6 : 1);
+    thisMonday.setDate(diff2);
+    if (thisMonday.getTime() === curMon.getTime()) cls += ' selected';
+    html += '<span class="' + cls + '" onclick="weekCalSelectDay(' + d + ')">' + d + '</span>';
+  }
+  // 下个月填充
+  var total = sDow + daysInMonth;
+  var remain = (total % 7 === 0) ? 0 : 7 - (total % 7);
+  for (var i = 1; i <= remain; i++) {
+    html += '<span class="week-cal-day other-month">' + i + '</span>';
+  }
+  daysEl.innerHTML = html;
+}
+
+function weekCalChangeMonth(delta) {
+  _weekCalMonth += delta;
+  if (_weekCalMonth > 11) { _weekCalMonth = 0; _weekCalYear++; }
+  if (_weekCalMonth < 0) { _weekCalMonth = 11; _weekCalYear--; }
+  renderWeekCalendar();
+}
+
+function weekCalChangeYear(delta) {
+  _weekCalYear += delta;
+  renderWeekCalendar();
+}
+
+function weekCalSelectDay(day) {
+  var selected = new Date(_weekCalYear, _weekCalMonth, day);
+  var dow = selected.getDay();
+  var diffToMon = selected.getDate() - dow + (dow === 0 ? -6 : 1);
+  var selectedMonday = new Date(_weekCalYear, _weekCalMonth, diffToMon);
+  var now = new Date();
+  var currentDow = now.getDay();
+  var currentDiffToMon = now.getDate() - currentDow + (currentDow === 0 ? -6 : 1);
+  var currentMonday = new Date(now.getFullYear(), now.getMonth(), currentDiffToMon);
+  var msPerWeek = 7 * 24 * 60 * 60 * 1000;
+  var offset = Math.round((selectedMonday - currentMonday) / msPerWeek);
+  currentWeekOffset = offset;
+  currentFilter = 'all';
+  resetFilters(); render();
+  var popup = document.getElementById('weekCalPopup');
+  if (popup) popup.classList.remove('show');
+}
+
+// 点击外部关闭日历
+document.addEventListener('mousedown', function(e) {
+  var popup = document.getElementById('weekCalPopup');
+  var calBtn = document.querySelector('.header-cal-btn');
+  if (popup && popup.classList.contains('show') &&
+      !popup.contains(e.target) && e.target !== calBtn && (!calBtn || !calBtn.contains(e.target))) {
+    popup.classList.remove('show');
+  }
+});
+
+function jumpToDate() { return false; }
+
+
 // Textarea auto-resize
 document.getElementById('taskInput').addEventListener('input', function() {
   this.style.height = '42px';
@@ -2302,6 +3481,7 @@ document.addEventListener('keydown', e => {
 var currentMode = 'plan'; // 'plan' or 'notepad'
 var notepadAutoSaveTimer = null;
 var notepadDirty = false;  // 是否有未保存的修改
+var isSmallWindowMode = false;
 
 // 标题名称持久化（各模式独立）
 function getModeTitle(mode) {
@@ -2341,14 +3521,18 @@ async function switchToNotepad() {
   if (weekNav) weekNav.style.display = 'none';
   if (weekInfo) weekInfo.style.display = 'none';
   if (headerEl) headerEl.style.display = '';
+  var calWrap = document.querySelector('.header-cal-wrap');
+  if (calWrap) calWrap.style.display = 'none';
   // 显示笔记本管理按钮
   if (nbBtn) nbBtn.style.display = '';
   notepadView.classList.add('active');
+  document.body.classList.add('notepad-mode');
   loadNotepad();
 }
 
 async function switchToPlan() {
   if (!(await checkNotepadSaved('切换模式'))) return;
+  if (isSmallWindowMode) { setSmallWindowUI(false); ipc.send('exit-small-window-mode'); }
   var titleText = document.getElementById('titleText');
   var planBtns = document.getElementById('planModeBtns');
   var npdBtns = document.getElementById('notepadModeBtns');
@@ -2376,9 +3560,12 @@ async function switchToPlan() {
   if (weekNav) weekNav.style.display = '';
   if (weekInfo) weekInfo.style.display = '';
   if (headerEl) headerEl.style.display = '';
+  var calWrap = document.querySelector('.header-cal-wrap');
+  if (calWrap) calWrap.style.display = '';
   // 隐藏笔记本管理按钮
   if (nbBtn) nbBtn.style.display = 'none';
   notepadView.classList.remove('active');
+  document.body.classList.remove('notepad-mode');
 }
 
 function toggleMode() {
@@ -2496,6 +3683,20 @@ document.addEventListener('DOMContentLoaded', function() {
   var planTitle = getModeTitle('plan');
   document.getElementById('titleText').textContent = planTitle;
   syncMainTitle(planTitle);
+
+  // 初始化翻译引擎选择
+  var te = document.getElementById('transEngine');
+  if (te) {
+    te.value = getTransEngineConfig();
+    // 如果当前是 Google 引擎，自动检测代理状态
+    if (te.value === 'google') {
+      var hintEl = document.getElementById('proxyHint');
+      var testBtn = document.getElementById('proxyTestBtn');
+      if (hintEl) hintEl.innerHTML = '⚠️ Google 翻译需要代理才能访问，请确保代理已开启（如 127.0.0.1:7890）';
+      if (testBtn) testBtn.style.display = 'inline-block';
+      checkGoogleProxy();
+    }
+  }
 
   // 初始化颜色网格
   var grid = document.getElementById('ftColorGrid');
@@ -2984,6 +4185,7 @@ function clearFindHighlights() {
   // ---- 图片选中 / 取消选中 / 右键菜单 ----
   editor.addEventListener('mousedown', function(e) {
     hideImgCtxMenu();
+    hideTextCtxMenu();
     var target = e.target;
     if (target.tagName === 'IMG' && target.classList.contains('editable-img')) {
       selectImage(target);
@@ -3163,6 +4365,7 @@ function onImageDragEnd(e) {
 var _ctxTargetImg = null; // 右键目标图片
 
 function showImgCtxMenu(x, y) {
+  hideTextCtxMenu();
   var menu = document.getElementById('imgCtxMenu');
   // 确保不超出屏幕
   var mw = 170, mh = 140;
@@ -3257,6 +4460,594 @@ function deleteSelectedImg() {
   if (img) { img.remove(); saveNotepad(); }
 }
 
+
+// ============================================================
+//  Base64 编码 / 解码功能
+// ============================================================
+
+// UTF-8 安全的 Base64 编码
+function utf8_to_b64(str) {
+  return btoa(unescape(encodeURIComponent(str)));
+}
+
+// UTF-8 安全的 Base64 解码
+function b64_to_utf8(str) {
+  try {
+    return decodeURIComponent(escape(atob(str)));
+  } catch(e) {
+    return null;
+  }
+}
+
+// 将选中文本编码为 Base64（右键菜单：编码为 Base64）
+function encodeToBase64() {
+  hideTextCtxMenu();
+  var sel = window.getSelection();
+  if (!sel || sel.isCollapsed) return;
+  var text = sel.toString().trim();
+  if (!text) return;
+  var result = utf8_to_b64(text);
+  document.execCommand('insertText', false, result);
+  saveNotepad();
+}
+
+// 将选中 Base64 解码为文本（右键菜单：解码 Base64）
+function decodeFromBase64() {
+  hideTextCtxMenu();
+  var sel = window.getSelection();
+  if (!sel || sel.isCollapsed) return;
+  var text = sel.toString().trim();
+  if (!text) return;
+  var result = b64_to_utf8(text);
+  if (result === null) {
+    showMacAlert('选中的内容不是有效的 Base64 编码', '提示');
+    return;
+  }
+  document.execCommand('insertText', false, result);
+  saveNotepad();
+}
+
+// 自动检测并转换（Ctrl+X 用）
+function autoBase64Convert() {
+  var sel = window.getSelection();
+  if (!sel || sel.isCollapsed) return false;
+  var text = sel.toString().trim();
+  if (!text) return false;
+
+  // 检测是否看起来像 Base64（仅包含 Base64 字符且长度是 4 的倍数）
+  var base64Regex = /^[A-Za-z0-9+/]+=*$/;
+  var isBase64 = base64Regex.test(text) && (text.length % 4 === 0);
+
+  var result;
+  if (isBase64) {
+    result = b64_to_utf8(text);
+    if (result === null) {
+      showMacAlert('选中的内容看起来像 Base64，但解码失败（可能不是文本数据）', '提示');
+      return false;
+    }
+  } else {
+    result = utf8_to_b64(text);
+  }
+
+  document.execCommand('insertText', false, result);
+  saveNotepad();
+  return true;
+}
+
+// 显示文字右键菜单
+function showTextCtxMenu(x, y) {
+  // 关闭其他菜单
+  hideImgCtxMenu();
+  var menu = document.getElementById('textCtxMenu');
+  if (!menu) return;
+
+  // 检测选中文本属于哪种语言，隐藏对应的目标语言按钮
+  var sel = window.getSelection();
+  var text = sel ? sel.toString().trim() : '';
+  var hasKana     = /[\u3040-\u30ff\u31f0-\u31ff]/.test(text); // 平假名+片假名
+  var hasKorean   = /[\uac00-\ud7af]/.test(text);
+  var hasCyrillic = /[\u0400-\u04ff]/.test(text);
+  var hasHan      = /[\u4e00-\u9fff\u3400-\u4dbf]/.test(text);
+  // 日文 = 有假名；中文 = 有汉字但无假名/韩文/西里尔
+  var isJapanese  = hasKana;
+  var isChinese   = hasHan && !hasKana && !hasKorean && !hasCyrillic;
+  var isKorean    = hasKorean;
+  var isRussian   = hasCyrillic;
+  // 英文：含英文字母且不属于上述语种
+  var isEnglish   = /[a-zA-Z]/.test(text) && !isChinese && !isJapanese && !isKorean && !isRussian;
+
+  // 隐藏源语言对应的翻译按钮（避免翻译成自身语言）
+  document.getElementById('ctxTranslateZh').style.display  = isChinese   ? 'none' : '';
+  document.getElementById('ctxTranslateEn').style.display  = isEnglish   ? 'none' : '';
+  document.getElementById('ctxTranslateKor').style.display = isKorean    ? 'none' : '';
+  document.getElementById('ctxTranslateJp').style.display  = isJapanese   ? 'none' : '';
+  document.getElementById('ctxTranslateRu').style.display  = isRussian    ? 'none' : '';
+
+  // 若全部被隐藏，至少保留一个
+  var allHidden = ['ctxTranslateZh','ctxTranslateEn','ctxTranslateKor','ctxTranslateJp','ctxTranslateRu']
+    .every(function(id){ return document.getElementById(id).style.display === 'none'; });
+  if (allHidden) document.getElementById('ctxTranslateZh').style.display = '';
+
+  // 动态计算菜单高度
+  var visibleItems = menu.querySelectorAll('.img-ctxitem:not([style*="display: none"]), .ctx-sep');
+  var mh = visibleItems.length * 32 + 10;
+  var mw = 170;
+  x = Math.min(x, window.innerWidth - mw - 8);
+  y = Math.min(y, window.innerHeight - mh - 8);
+  x = Math.max(8, x); y = Math.max(8, y);
+  menu.style.left = x + 'px';
+  menu.style.top = y + 'px';
+  menu.classList.add('show');
+  setTimeout(function() {
+    document.addEventListener('mousedown', _onTextCtxMouseDown, { once: true });
+  }, 10);
+}
+
+function hideTextCtxMenu() {
+  var menu = document.getElementById('textCtxMenu');
+  if (menu) menu.classList.remove('show');
+}
+
+function _onTextCtxMouseDown(e) {
+  var menu = document.getElementById('textCtxMenu');
+  if (!menu.contains(e.target)) {
+    hideTextCtxMenu();
+  }
+}
+
+// 初始化文字右键菜单（记事本模式下）
+(function initTextContextMenu() {
+  var editor = document.getElementById('notepadEditor');
+  if (!editor) return;
+  editor.addEventListener('contextmenu', function(e) {
+    // 图片右键由图片菜单处理，跳过
+    if (e.target.tagName === 'IMG' && e.target.classList.contains('editable-img')) return;
+    var sel = window.getSelection();
+    if (!sel || sel.isCollapsed) return;
+    var range = sel.getRangeAt(0);
+    if (!editor.contains(range.commonAncestorContainer)) return;
+    e.preventDefault();
+    showTextCtxMenu(e.clientX, e.clientY);
+  });
+})();
+
+// 初始化 Base64 快捷键（自动编码/解码，按键从设置读取）
+(function initBase64Shortcut() {
+  var editor = document.getElementById('notepadEditor');
+  if (!editor) return;
+  editor.addEventListener('keydown', function(e) {
+    // 读取当前配置的快捷键
+    var cfg = getB64HotkeyConfig();
+    var targetKey = (cfg && cfg.key) || 'r';
+    // Ctrl+key / Cmd+key：始终拦截
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === targetKey && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      var sel = window.getSelection();
+      if (sel && !sel.isCollapsed) {
+        autoBase64Convert();
+      }
+    }
+  });
+})();
+
+// ============================================================
+//  百度翻译（选中文本右键翻译）
+// ============================================================
+var BAIDU_TRANS = {
+  appid: '20260514002613257',
+  key: 'm_0SQrumzy0kOnlLiQpV',
+  url: 'https://fanyi-api.baidu.com/api/trans/vip/translate'
+};
+
+// MD5 实现（百度签名需要）
+function md5(str) {
+  var crypto = require('crypto');
+  return crypto.createHash('md5').update(str, 'utf8').digest('hex');
+}
+
+// 检测文本主要语言（返回百度翻译语种代码）
+function detectTextLang(text) {
+  var hasKana     = /[\u3040-\u30ff\u31f0-\u31ff]/.test(text);
+  var hasKorean   = /[\uac00-\ud7af]/.test(text);
+  var hasCyrillic = /[\u0400-\u04ff]/.test(text);
+  var hasHan      = /[\u4e00-\u9fff\u3400-\u4dbf]/.test(text);
+
+  if (hasKana)     return 'jp';
+  if (hasKorean)   return 'kor';
+  if (hasCyrillic) return 'ru';
+  // 含汉字但没有假名/韩文/西里尔 → 中文
+  if (hasHan)       return 'zh';
+  // 其余视为英文
+  return 'en';
+}
+
+// 翻译引擎配置（baidu | google）
+var TRANS_ENGINE_KEY = 'trans_engine';
+
+function getTransEngineConfig() {
+  try {
+    var d = localStorage.getItem(TRANS_ENGINE_KEY);
+    if (d === 'google' || d === 'baidu') return d;
+  } catch(e) {}
+  return 'baidu';
+}
+
+// 切换翻译引擎时触发（带代理检测）
+function onTransEngineChange(engine) {
+  localStorage.setItem(TRANS_ENGINE_KEY, engine);
+  var hintEl = document.getElementById('proxyHint');
+  var testBtn = document.getElementById('proxyTestBtn');
+  if (engine === 'google') {
+    hintEl.innerHTML = '⚠️ Google 翻译需要代理才能访问，请确保代理已开启（如 127.0.0.1:7890）';
+    testBtn.style.display = 'inline-block';
+    checkGoogleProxy();
+  } else {
+    hintEl.innerHTML = '';
+    testBtn.style.display = 'none';
+    updateProxyStatusUI('');
+  }
+}
+
+// 检测 Google 翻译 API 是否可访问（通过代理）
+function checkGoogleProxy() {
+  updateProxyStatusUI('testing');
+  var url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=test';
+  // 设置短超时，避免长期等待
+  var controller = new AbortController();
+  var timeout = setTimeout(function() { controller.abort(); }, 5000);
+  fetch(url, { signal: controller.signal })
+    .then(function(res) {
+      clearTimeout(timeout);
+      if (res.ok) {
+        updateProxyStatusUI('ok');
+      } else {
+        updateProxyStatusUI('fail');
+      }
+    })
+    .catch(function() {
+      clearTimeout(timeout);
+      updateProxyStatusUI('fail');
+    });
+}
+
+// 用户手动点击「测试代理连接」按钮
+function testProxyConnection() {
+  checkGoogleProxy();
+}
+
+// 更新代理状态 UI
+function updateProxyStatusUI(status) {
+  var el = document.getElementById('proxyStatus');
+  if (!el) return;
+  el.className = 'proxy-status';
+  if (status === 'ok') {
+    el.className = 'proxy-status ok';
+    el.textContent = '✓ 代理正常';
+  } else if (status === 'fail') {
+    el.className = 'proxy-status fail';
+    el.textContent = '✗ 代理不可用';
+  } else if (status === 'testing') {
+    el.className = 'proxy-status testing';
+    el.textContent = '检测中...';
+  } else {
+    el.textContent = '';
+  }
+}
+
+// 调用 Google 翻译（非官方，免费，无需 Key）
+function callGoogleTranslate(text, targetLang) {
+  return new Promise(function(resolve, reject) {
+    var langMap = { zh: 'zh-CN', en: 'en', kor: 'ko', jp: 'ja', ru: 'ru' };
+    var tl = langMap[targetLang] || targetLang;
+    var q = encodeURIComponent(text);
+    var url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=' + tl + '&dt=t&q=' + q;
+
+    fetch(url)
+      .then(function(res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function(json) {
+        var result = '';
+        if (json && Array.isArray(json[0])) {
+          for (var i = 0; i < json[0].length; i++) {
+            if (json[0][i] && json[0][i][0]) result += json[0][i][0];
+          }
+        }
+        if (result) resolve(result);
+        else reject('翻译结果为空');
+      })
+      .catch(function(err) {
+        reject('Google 翻译失败: ' + (err.message || err));
+      });
+  });
+}
+
+// 统一翻译入口：根据引擎配置自动选择
+async function translateText(text, targetLang) {
+  var engine = getTransEngineConfig();
+  if (engine === 'google') {
+    return await callGoogleTranslate(text, targetLang);
+  } else {
+    return await callBaiduTranslate(text, 'auto', targetLang);
+  }
+}
+
+// 调用百度翻译 API
+function callBaiduTranslate(text, from, to) {
+  return new Promise(function(resolve, reject) {
+    var salt = Date.now().toString();
+    var signStr = BAIDU_TRANS.appid + text + salt + BAIDU_TRANS.key;
+    var sign = md5(signStr);
+    var https = require('https');
+    var query = 'q=' + encodeURIComponent(text) + '&from=' + from + '&to=' + to + '&appid=' + BAIDU_TRANS.appid + '&salt=' + salt + '&sign=' + sign;
+    var urlStr = BAIDU_TRANS.url + '?' + query;
+
+    https.get(urlStr, function(res) {
+      var data = '';
+      res.on('data', function(chunk) { data += chunk; });
+      res.on('end', function() {
+        try {
+          var json = JSON.parse(data);
+          if (json.error_code) {
+            reject('翻译失败: ' + (json.error_msg || '错误码 ' + json.error_code));
+          } else {
+            var result = (json.trans_result || []).map(function(r) { return r.dst; }).join('\n');
+            resolve(result);
+          }
+        } catch(e) {
+          reject('翻译结果解析失败');
+        }
+      });
+    }).on('error', function(err) {
+      reject('网络请求失败: ' + err.message);
+    });
+  });
+}
+
+// 翻译选中文本
+async function translateSelection(targetLang) {
+  var sel = window.getSelection();
+  if (!sel || sel.isCollapsed) return;
+
+  var text = sel.toString().trim();
+  if (!text) return;
+
+  hideTextCtxMenu();
+
+  // 自动判断源语言
+  var srcLang = detectTextLang(text);
+  if (srcLang === targetLang) {
+    var langNames = { zh:'中文', en:'英文', kor:'韩语', jp:'日语', ru:'俄语' };
+    showMacAlert('选中的文本已经是' + (langNames[targetLang] || targetLang) + '了', '提示');
+    return;
+  }
+
+  // 显示临时提示（1.5秒后自动消失）
+  var _tmpOverlay = document.createElement('div');
+  _tmpOverlay.className = 'mac-dialog-overlay';
+  _tmpOverlay.innerHTML = '<div class="mac-dialog"><div class="mac-dialog-header"><div class="mac-dialog-title">请稍候</div><div class="mac-dialog-message">正在翻译...</div></div></div>';
+  document.body.appendChild(_tmpOverlay);
+
+  try {
+    var result = await translateText(text, targetLang);
+    _tmpOverlay.remove();
+    // 替换选中文本
+    document.execCommand('insertText', false, result);
+    saveNotepad();
+  } catch(err) {
+    _tmpOverlay.remove();
+    await showMacAlert(typeof err === 'string' ? err : '翻译失败', '翻译错误');
+  }
+}
+
+
+
+// ===== 自动更新处理（asar 热更新）=====
+var _updateVersion = '';
+var _asarReady = false;  // 标记 asar 已下载待重启
+var _asarDownloading = false;
+
+function setAsarDownloadRetry(message) {
+  _asarReady = false;
+  _asarDownloading = false;
+  try { ipcRenderer.send('pet-state', 'failed'); } catch(e) {}
+  var banner = document.getElementById('updateBanner');
+  var msg = document.getElementById('updateMsg');
+  var actions = document.getElementById('updateActions');
+  if (msg) msg.textContent = message || '更新下载失败，请重新下载';
+  if (actions) {
+    actions.innerHTML =
+      '<button class="update-btn primary" onclick="downloadAsarUpdate()">重新下载</button>' +
+      '<button class="update-btn secondary" onclick="dismissUpdateBanner()">稍后再说</button>';
+  }
+  if (banner) banner.className = 'update-banner show';
+}
+
+// 检查更新（asar 热更新方式，仅检查版本，不下载）
+function checkForUpdatesFromSettings() {
+  // 自动关闭设置面板
+  var panel = document.getElementById('settingsPanel');
+  if (panel) panel.classList.remove('show');
+
+  var banner = document.getElementById('updateBanner');
+  var msg = document.getElementById('updateMsg');
+  var actions = document.getElementById('updateActions');
+  if (!banner || !msg) return;
+
+  msg.textContent = '正在检查更新...';
+  banner.className = 'update-banner show';
+  if (actions) actions.innerHTML = '';
+
+  ipc.invoke('check-for-asar-version').then(function(result) {
+    if (!result) return;
+    if (result.status === 'not-available') {
+      msg.textContent = '已是最新版本 v' + (result.version || '') + '，无需更新';
+      banner.className = 'update-banner show';
+      setTimeout(function() { banner.classList.remove('show'); }, 3000);
+    } else if (result.status === 'available') {
+      _updateVersion = result.version || '';
+      _asarReady = false;
+      _asarDownloading = false;
+      msg.textContent = '发现新版本 v' + _updateVersion + '，是否下载并更新？';
+      if (actions) {
+        actions.innerHTML =
+          '<button class="update-btn primary" onclick="downloadAsarUpdate()">立即下载并更新</button>' +
+          '<button class="update-btn secondary" onclick="dismissUpdateBanner()">稍后再说</button>';
+      }
+      banner.className = 'update-banner show';
+    } else if (result.status === 'error') {
+      msg.textContent = '更新检查失败：' + (result.error || '未知错误');
+      banner.className = 'update-banner show';
+    }
+  }).catch(function(err) {
+    msg.textContent = '更新检查失败：' + (err || '');
+    banner.className = 'update-banner show';
+  });
+}
+
+function applyAsarUpdate() {
+  var btn = document.activeElement;
+  if (!_asarReady) {
+    setAsarDownloadRetry('更新文件还未准备好，请重新下载更新');
+    return;
+  }
+  if (btn) btn.disabled = true;
+  try { ipcRenderer.send('pet-state', 'jumping'); } catch(e) {}
+  ipc.invoke('apply-asar-update').then(function(result) {
+    if (!result || result.success === false) {
+      var errText = ((result && result.error) || '未知错误，请重试');
+      setAsarDownloadRetry('更新失败：' + errText);
+      if (btn) btn.disabled = false;
+    }
+    // success: true → 应用会自动退出重启，无需处理
+  }).catch(function(err) {
+    setAsarDownloadRetry('更新失败：' + (err || '通信错误'));
+    if (btn) btn.disabled = false;
+  });
+}
+
+function downloadAsarUpdate() {
+  if (_asarDownloading) return;
+  _asarDownloading = true;
+  _asarReady = false;
+  try { ipcRenderer.send('pet-state', 'running'); } catch(e) {}
+  var banner = document.getElementById('updateBanner');
+  var msg = document.getElementById('updateMsg');
+  var actions = document.getElementById('updateActions');
+  if (msg) msg.textContent = '正在下载更新...';
+  if (banner) banner.className = 'update-banner show downloading';
+  if (actions) actions.innerHTML = '';
+  ipc.invoke('check-for-asar-update').then(function(result) {
+    _asarDownloading = false;
+    if (result && result.status === 'downloaded') {
+      _asarReady = true;
+      try { ipcRenderer.send('pet-state', 'waving'); } catch(e) {}
+      if (msg) msg.textContent = '下载完成，重启即可完成更新';
+      if (actions) {
+        actions.innerHTML =
+          '<button class="update-btn primary" onclick="applyAsarUpdate()">立即重启并更新</button>' +
+          '<button class="update-btn secondary" onclick="dismissUpdateBanner()">稍后重启</button>';
+      }
+      if (banner) banner.className = 'update-banner show downloaded';
+    } else {
+      setAsarDownloadRetry('更新下载失败：' + ((result && result.error) || '未知错误'));
+    }
+  }).catch(function(err) {
+    setAsarDownloadRetry('更新下载失败：' + (err || ''));
+  });
+}
+
+function dismissUpdateBanner() {
+  var banner = document.getElementById('updateBanner');
+  if (banner) banner.classList.remove('show');
+  try { ipcRenderer.send('pet-state', 'idle'); } catch(e) {}
+}
+
+// 保留旧版 update-status 监听（托盘菜单/备用）
+ipcRenderer.on('update-status', function(_event, data) {
+  var banner = document.getElementById('updateBanner');
+  var msg = document.getElementById('updateMsg');
+  var actions = document.getElementById('updateActions');
+  if (!banner || !msg) return;
+  banner.className = 'update-banner';
+  switch (data.status) {
+    case 'asar-ready':
+      // 托盘手动检查会先下载完成，再提示用户重启
+      _updateVersion = data.version || '';
+      _asarReady = true;
+      _asarDownloading = false;
+      msg.textContent = '发现新版本 v' + _updateVersion + '，重启即可完成更新';
+      if (actions) {
+        actions.innerHTML =
+          '<button class="update-btn primary" onclick="applyAsarUpdate()">立即重启并更新</button>' +
+          '<button class="update-btn secondary" onclick="dismissUpdateBanner()">稍后重启</button>';
+      }
+      banner.className = 'update-banner show downloaded';
+      break;
+    case 'asar-version-available':
+      _updateVersion = data.version || '';
+      _asarReady = false;
+      _asarDownloading = false;
+      msg.textContent = '发现新版本 v' + _updateVersion + '，是否下载并更新？';
+      if (actions) {
+        actions.innerHTML =
+          '<button class="update-btn primary" onclick="downloadAsarUpdate()">立即下载并更新</button>' +
+          '<button class="update-btn secondary" onclick="dismissUpdateBanner()">稍后再说</button>';
+      }
+      banner.className = 'update-banner show';
+      break;
+    case 'checking':
+      msg.textContent = '正在检查更新...';
+      banner.classList.add('show');
+      break;
+    case 'available':
+      _updateVersion = data.version || '';
+      msg.textContent = '发现新版本 v' + _updateVersion + '，是否更新？';
+      if (actions) actions.innerHTML =
+        '<button class="update-btn primary" onclick="downloadUpdate()">立即下载</button>' +
+        '<button class="update-btn secondary" onclick="dismissUpdateBanner()">稍后</button>';
+      banner.classList.add('show');
+      break;
+    case 'not-available':
+      msg.textContent = '已是最新版本';
+      banner.classList.add('show');
+      setTimeout(function() { banner.classList.remove('show'); }, 3000);
+      break;
+    case 'downloading':
+      msg.textContent = '正在下载更新... ' + (data.percent || 0) + '%';
+      banner.classList.add('show', 'downloading');
+      if (actions) actions.innerHTML = '<button class="update-btn secondary" onclick="dismissUpdateBanner()">后台下载</button>';
+      break;
+    case 'downloaded':
+      msg.textContent = '更新已下载完成，重启应用即可完成更新';
+      if (actions) actions.innerHTML =
+        '<button class="update-btn primary" onclick="quitAndInstall()">立即重启并更新</button>' +
+        '<button class="update-btn secondary" onclick="dismissUpdateBanner()">稍后重启</button>';
+      banner.classList.add('show', 'downloaded');
+      break;
+    case 'asar-mismatch':
+      msg.textContent = '检测到新版本 v' + (data.asarVersion || '') + '，但热更新未生效（当前运行 v' + (data.runningVersion || '') + '），请下载完整安装包更新';
+      if (actions) actions.innerHTML = '<button class="update-btn primary" onclick="window.open(\'https://github.com/jieeeer/weekly-tasks-app/releases/latest\', \'_blank\')">前往下载最新安装包</button>' +
+        '<button class="update-btn secondary" onclick="dismissUpdateBanner()">关闭</button>';
+      banner.className = 'update-banner show downloaded';
+      break;
+    case 'error':
+      msg.textContent = '更新检查失败：' + (data.error || '未知错误');
+      if (actions) actions.innerHTML = '<button class="update-btn secondary" onclick="dismissUpdateBanner()">关闭</button>';
+      banner.classList.add('show');
+      break;
+  }
+});
+
+function downloadUpdate() {
+  ipcRenderer.invoke('start-update-download').catch(function() {});
+}
+
+function quitAndInstall() {
+  ipcRenderer.invoke('quit-and-install').catch(function() {});
+}
 
 </script>
 </body>

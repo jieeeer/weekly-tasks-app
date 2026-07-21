@@ -1,5 +1,33 @@
 node_modules/
+
+# Electron build outputs and temporary package workspaces
 dist/
 dist_new/
-*.bat
+temp_app_asar/
+_asar_work/
+_asar_work2/
+extracted/
+resources/
+releases/
+*.asar
+*.asar.new
+*.blockmap
+latest.yml
 build-log.txt
+run-log.txt
+
+# Local automation and one-off upload helpers
+*.bat
+_check.ps1
+_push.ps1
+upload_v*.py
+_fix_download.py
+_gitee_content_test.asar
+_github_asset_test.asar
+_gitee_head.txt
+_asar_pkg_*.json
+
+# Local/private app state and credentials
+.env
+.env.*
+.workbuddy/

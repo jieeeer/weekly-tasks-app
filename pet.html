@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Desktop Pet</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: transparent;
+    user-select: none;
+  }
+
+  #pet {
+    position: absolute;
+    left: 0; top: 0;
+    width: 192px;
+    height: 208px;
+    background-repeat: no-repeat;
+    background-size: 1536px 1872px;
+    cursor: grab;
+  }
+  #pet:active { cursor: grabbing; }
+  #pet.dragging { cursor: grabbing; }
+
+  /* 宠物名字标签：hover 时才显示在宠物底部内部 */
+  #pet-tooltip {
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(40, 42, 54, 0.85);
+    color: #cdd6f4;
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;          /* 默认隐藏 */
+    transition: opacity 0.2s;
+    max-width: calc(100% - 8px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #pet:hover #pet-tooltip { opacity: 1; } /* hover 显示 */
+
+</style>
+</head>
+<body>
+<div id="pet">
+  <span id="pet-tooltip">CodeNoNo</span>
+</div>
+
+<script>
+const { ipcRenderer } = require('electron');
+
+// ====== 将本地绝对路径转为 file:/// URL（file:// 上下文下 CSS url() 必须用完整协议前缀） ======
+function toFileUrl(p) {
+  if (!p) return '';
+  // 已经是 file:// 开头则直接返回
+  if (/^file:\/\//i.test(p)) return p;
+  return 'file:///' + p.replace(/\\/g, '/');
+}
+
+// ====== 宠物注册表（所有宠物共享同一套精灵图布局） ======
+const PET_REGISTRY = {
+  'codenono':   { name: 'CodeNoNo',    sprite: 'spritesheet.webp',  needsDownload: false },
+  'doraemon':   { name: 'Doraemon',    sprite: 'pet-doraemon.webp',  needsDownload: false },
+  'jinx':       { name: 'Jinx',        sprite: 'pet-jinx.webp',      needsDownload: false },
+  'kabi':       { name: '卡比兽',       sprite: 'pet-kabi.webp',      needsDownload: false },
+  'raze':       { name: 'Raze Mini',   sprite: 'pet-raze.webp',      needsDownload: false },
+  'pikachu':    { name: 'Pikachu',     sprite: 'pet-pikachu.webp',    needsDownload: false },
+  'seraphine':  { name: '萨勒芬妮',     sprite: 'pet-seraphine.webp', needsDownload: false },
+  'teemo':      { name: 'Bee Teemo',   sprite: 'pet-teemo.webp',      needsDownload: false },
+};
+
+// 当前宠物ID
+let currentPetId = 'codenono';
+
+// 精灵图配置：行号 → 状态 → 帧数（所有宠物共享）
+const SPRITE_ROWS = [
+  { state: 'idle',          row: 0, frames: 6 },
+  { state: 'running-right', row: 1, frames: 8 },
+  { state: 'running-left',  row: 2, frames: 8 },
+  { state: 'waving',        row: 3, frames: 4 },
+  { state: 'jumping',       row: 4, frames: 5 },
+  { state: 'failed',        row: 5, frames: 8 },
+  { state: 'waiting',       row: 6, frames: 6 },
+  { state: 'running',       row: 7, frames: 6 },
+  { state: 'review',        row: 8, frames: 6 },
+];
+
+const CELL_W = 192, CELL_H = 208, COLS = 8;
+const SPRITE_W = 1536, SPRITE_H = 1872;
+const FPS = 8;
+
+const MIN_SCALE = 0.5;
+const MAX_SCALE_HARD = 2.0; // 硬性上限：最大2倍（200%），像素清晰
+const SCALE_STEP = 0.1;
+
+// ====== 动态计算最大缩放（宠物不超过屏幕 80%，且不超硬性上限）======
+function calcMaxScale() {
+  const screenW = window.screen.availWidth || 1920;
+  const screenH = window.screen.availHeight || 1080;
+  const maxW = screenW * 0.8;
+  const maxH = screenH * 0.8;
+  const scaleByW = maxW / CELL_W;
+  const scaleByH = maxH / CELL_H;
+  return Math.max(MIN_SCALE, Math.min(MAX_SCALE_HARD, scaleByW, scaleByH));
+}
+let MAX_SCALE = calcMaxScale();
+
+let currentState = 'idle';
+let currentFrame = 0;
+let animTimer = null;
+let petEl = document.getElementById('pet');
+let petDisplayName = 'CodeNoNo'; // 可被重命名 IPC 覆盖
+
+// ====== 缩放状态 ======
+let petScale = 1.0;
+
+// ====== 切换宠物（动态替换精灵图） ======
+async function switchPet(petId) {
+  const pet = PET_REGISTRY[petId];
+  if (!pet) return;
+  currentPetId = petId;
+
+  if (pet.needsDownload) {
+    // 非默认宠物：从主进程获取精灵图路径（可能需要下载）
+    const spritePath = await ipcRenderer.invoke('get-pet-sprite-path', petId);
+    if (spritePath) {
+      petEl.style.backgroundImage = `url('${toFileUrl(spritePath)}')`;
+    } else {
+      // 下载失败，临时显示默认宠物
+      petEl.style.backgroundImage = "url('spritesheet.webp')";
+      console.log(`[Pet] 切换 ${petId} 精灵图下载失败，使用默认`);
+    }
+  } else {
+    petEl.style.backgroundImage = `url('${pet.sprite}')`;
+  }
+
+  // 读取用户自定义名称（localStorage 中保存的）
+  var savedName = localStorage.getItem('pet_name_' + petId);
+  petDisplayName = savedName || pet.name;
+  document.getElementById('pet-tooltip').textContent = petDisplayName;
+  // 重新应用缩放（刷新背景图大小）
+  applyScale();
+}
+
+// ★ 直接调整元素尺寸和背景图，不用 CSS transform：避免缩放偏移
+function applyScale() {
+  // 调整宠物元素本身的大小
+  const newW = Math.round(CELL_W * petScale);
+  const newH = Math.round(CELL_H * petScale);
+  petEl.style.width = newW + 'px';
+  petEl.style.height = newH + 'px';
+  // 背景图等比缩放
+  petEl.style.backgroundSize = `${Math.round(SPRITE_W * petScale)}px ${Math.round(SPRITE_H * petScale)}px`;
+  // 刷新当前帧的背景位置（因为背景位置也要乘以 scale）
+  setFrame(currentState, currentFrame);
+  // ★ 名字标签字体自适应：小尺寸时缩小字体，确保完整显示
+  const tooltipEl = document.getElementById('pet-tooltip');
+  if (tooltipEl) {
+    tooltipEl.style.fontSize = Math.max(8, Math.round(10 * petScale)) + 'px';
+    tooltipEl.style.padding = Math.max(1, Math.round(2 * petScale)) + 'px ' + Math.max(4, Math.round(6 * petScale)) + 'px';
+  }
+  // 通知主进程调整窗口大小（保持左上角对齐，不做中心对齐）
+  ipcRenderer.send('pet-resize-raw', newW, newH);
+}
+
+// ====== 拖拽状态 ======
+let isDragging = false;
+let dragStartMouseX = 0, dragStartMouseY = 0;
+let dragStartWinX = 0, dragStartWinY = 0;
+
+// 获取某个状态的行配置
+function getRowConfig(state) {
+  return SPRITE_ROWS.find(r => r.state === state) || SPRITE_ROWS[0];
+}
+
+// 设置精灵帧（background-position 随缩放比例自动适配）
+function setFrame(state, frame) {
+  const cfg = getRowConfig(state);
+  const col = frame % cfg.frames;
+  // 背景位置要乘以当前缩放值
+  const x = -(col * CELL_W * petScale);
+  const y = -(cfg.row * CELL_H * petScale);
+  petEl.style.backgroundPosition = `${x}px ${y}px`;
+}
+
+// 动画循环
+function startAnimation(state) {
+  stopAnimation();
+  currentState = state;
+  currentFrame = 0;
+  setFrame(state, 0);
+
+  const cfg = getRowConfig(state);
+  animTimer = setInterval(() => {
+    currentFrame = (currentFrame + 1) % cfg.frames;
+    setFrame(state, currentFrame);
+  }, 1000 / FPS);
+
+  // ★ 闲置计时器自动管理：进入 idle 且不在随机动作中 → 启动计时；否则清除
+  clearTimeout(idleTimer);
+  if (state === 'idle' && !isRandomAction) {
+    idleTimer = setTimeout(onIdleTimeout, IDLE_TIMEOUT);
+  }
+}
+
+function stopAnimation() {
+  if (animTimer) {
+    clearInterval(animTimer);
+    animTimer = null;
+  }
+}
+
+// 切换状态（来自 IPC）
+ipcRenderer.on('pet-state', (_event, state) => {
+  if (SPRITE_ROWS.some(r => r.state === state)) {
+    startAnimation(state);  // startAnimation 内部已自动管理闲置计时器
+    updateTooltip(state);
+  }
+});
+
+// 重置缩放（来自主进程）
+ipcRenderer.on('pet-reset-scale', () => {
+  petScale = 1.0;
+  applyScale();
+});
+
+// 从设置面板设置缩放（来自主进程）
+ipcRenderer.on('pet-apply-scale', (_event, scale) => {
+  petScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
+  applyScale();
+});
+
+// 宠物重命名（来自设置面板）
+ipcRenderer.on('pet-rename', (_event, newName) => {
+  document.getElementById('pet-tooltip').textContent = newName;
+  // 同时更新状态名映射的默认名
+  petDisplayName = newName;
+});
+
+// ★ 宠物切换（来自主进程）
+ipcRenderer.on('pet-switch', (_event, petId) => {
+  switchPet(petId);
+});
+
+// 更新提示文字（★ 短文本，小尺寸下不溢出）
+function updateTooltip(state) {
+  const stateNames = {
+    'idle': petDisplayName,
+    'running': '处理中...',
+    'running-right': '移动中',
+    'running-left': '移动中',
+    'waving': '你好!',
+    'jumping': '好开心',
+    'failed': '出错了',
+    'waiting': '等待中...',
+    'review': '审阅中'
+  };
+  document.getElementById('pet-tooltip').textContent = stateNames[state] || petDisplayName;
+}
+
+// ====== 拖拽功能（同步 IPC + 绝对坐标）======
+petEl.addEventListener('mousedown', (e) => {
+  if (e.button === 0) {
+    isDragging = true;
+    dragStartMouseX = e.screenX;
+    dragStartMouseY = e.screenY;
+    // 同步 IPC：立即获取窗口位置
+    const pos = ipcRenderer.sendSync('pet-drag-start');
+    if (pos && pos.length === 2) { dragStartWinX = pos[0]; dragStartWinY = pos[1]; }
+    petEl.classList.add('dragging');
+    e.preventDefault();
+  }
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  const targetX = Math.round(dragStartWinX + (e.screenX - dragStartMouseX));
+  const targetY = Math.round(dragStartWinY + (e.screenY - dragStartMouseY));
+  ipcRenderer.send('pet-move-absolute', targetX, targetY);
+});
+
+document.addEventListener('mouseup', () => {
+  if (isDragging) {
+    isDragging = false;
+    petEl.classList.remove('dragging');
+  }
+});
+
+// 防止拖拽时选中文字
+document.addEventListener('selectstart', (e) => {
+  if (isDragging) e.preventDefault();
+});
+
+// ====== 滚轮缩放 ======
+petEl.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? -SCALE_STEP : SCALE_STEP;
+  const newScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, petScale + delta));
+  if (newScale !== petScale) {
+    petScale = newScale;
+    applyScale();
+  }
+}, { passive: false });
+
+// ====== 右键菜单 ======
+petEl.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  ipcRenderer.send('pet-show-context-menu');
+});
+
+// ====== 定时随机动作 ======
+const IDLE_TIMEOUT = 600000; // 10分钟无交互触发随机动作
+
+// 可用的随机动作组合（每个组合是动作名数组，按顺序播放）
+const RANDOM_ACTION_SETS = [
+  ['waving'],
+  ['jumping'],
+  ['waving', 'jumping'],
+  ['jumping', 'waving'],
+  ['running-right'],
+  ['running-left'],
+  ['running-right', 'waving'],
+  ['running-left', 'jumping'],
+  ['waving', 'jumping', 'waving'],
+  ['jumping', 'waving', 'jumping'],
+  ['review'],
+  ['waiting', 'waving'],
+];
+
+// 每个动作的播放时长（毫秒），30秒一个动作，重复播放多轮
+function getActionDuration(state) {
+  return 30000; // 每个动作播放30秒
+}
+
+let idleTimer = null;       // 闲置计时器
+let isRandomAction = false; // 是否正在播放随机动作
+
+function resetIdleTimer() {
+  clearTimeout(idleTimer);
+  if (currentState === 'idle' && !isRandomAction) {
+    idleTimer = setTimeout(onIdleTimeout, IDLE_TIMEOUT);
+  }
+}
+
+function onIdleTimeout() {
+  idleTimer = null;
+  if (currentState !== 'idle' || isRandomAction) return;
+  const actions = RANDOM_ACTION_SETS[Math.floor(Math.random() * RANDOM_ACTION_SETS.length)];
+  playRandomActionSequence(actions, 0);
+}
+
+// 按顺序播放动作组合
+function playRandomActionSequence(actions, index) {
+  if (index >= actions.length) {
+    isRandomAction = false;
+    startAnimation('idle');
+    updateTooltip('idle');
+    return;
+  }
+  isRandomAction = true;
+  clearTimeout(idleTimer);
+  const action = actions[index];
+  startAnimation(action);
+  updateTooltip(action);
+  const duration = getActionDuration(action);
+  setTimeout(() => {
+    playRandomActionSequence(actions, index + 1);
+  }, duration);
+}
+
+// 交互时重置闲置计时
+petEl.addEventListener('mousedown', () => resetIdleTimer());
+petEl.addEventListener('wheel', () => resetIdleTimer());
+petEl.addEventListener('dblclick', () => resetIdleTimer());
+
+// 双击切换 idle/waving
+petEl.addEventListener('dblclick', () => {
+  if (currentState === 'idle') startAnimation('waving');
+  else startAnimation('idle');
+  updateTooltip(currentState);
+});
+
+// ====== 启动初始化 ======
+// 从 localStorage 读取用户选择的宠物
+(async function initPet() {
+  var savedPetId = localStorage.getItem('pet_id');
+  if (savedPetId && PET_REGISTRY[savedPetId]) {
+    currentPetId = savedPetId;
+    var pet = PET_REGISTRY[savedPetId];
+    if (pet.needsDownload) {
+      // 非默认宠物：先获取精灵图路径
+      const spritePath = await ipcRenderer.invoke('get-pet-sprite-path', savedPetId);
+      if (spritePath) {
+        petEl.style.backgroundImage = `url('${toFileUrl(spritePath)}')`;
+      } else {
+        // 下载失败，回退到默认宠物
+        petEl.style.backgroundImage = "url('spritesheet.webp')";
+        currentPetId = 'codenono';
+      }
+    } else {
+      petEl.style.backgroundImage = `url('${pet.sprite}')`;
+    }
+    var savedName = localStorage.getItem('pet_name_' + currentPetId);
+    if (savedName) {
+      petDisplayName = savedName;
+    } else {
+      petDisplayName = PET_REGISTRY[currentPetId].name;
+    }
+    document.getElementById('pet-tooltip').textContent = petDisplayName;
+  } else {
+    // 默认 CodeNoNo
+    petEl.style.backgroundImage = "url('spritesheet.webp')";
+  }
+})();
+
+// 启动默认动画
+startAnimation('waving');
+setTimeout(() => {
+  startAnimation('idle'); // startAnimation 内部自动启动闲置计时器
+}, 2000);
+</script>
+</body>
+</html>
