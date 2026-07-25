@@ -927,7 +927,28 @@ body.light-theme .status-btn.done { color: #059669; }
       <span class="hotkey-hint">编码/解码</span>
     </div>
   </div>
-    <div class="hotkey-section">
+  <div class="hotkey-section">
+    <div class="settings-label">时间戳转换</div>
+    <div class="translate-hotkey-row" id="timestampHotkeyRow1">
+      <span class="hotkey-label">转时间戳</span>
+      <select class="trans-mod-select" id="timestampMod1" onchange="saveTimestampHotkeyConfig()">
+        <option value="ctrl">Ctrl</option>
+        <option value="alt">Alt</option>
+      </select>
+      <span class="hotkey-plus">+</span>
+      <div class="hotkey-slot" id="timestampHotkeyKey1" onclick="startRecordTimestampHotkey(1)" title="点击录制按键">3</div>
+    </div>
+    <div class="translate-hotkey-row" id="timestampHotkeyRow2">
+      <span class="hotkey-label">转时间</span>
+      <select class="trans-mod-select" id="timestampMod2" onchange="saveTimestampHotkeyConfig()">
+        <option value="ctrl">Ctrl</option>
+        <option value="alt">Alt</option>
+      </select>
+      <span class="hotkey-plus">+</span>
+      <div class="hotkey-slot" id="timestampHotkeyKey2" onclick="startRecordTimestampHotkey(2)" title="点击录制按键">4</div>
+    </div>
+  </div>
+  <div class="hotkey-section">
     <div class="settings-label">翻译快捷键</div>
     <div class="translate-hotkey-row" id="transHotkeyRow1">
       <span class="hotkey-label">快捷键1</span>
@@ -1144,6 +1165,9 @@ body.light-theme .status-btn.done { color: #059669; }
 
   <!-- Text Selection Context Menu -->
   <div class="text-ctxmenu" id="textCtxMenu">
+    <button class="img-ctxitem" onclick="convertSelectionToTimestamp()">转时间戳</button>
+    <button class="img-ctxitem" onclick="convertSelectionToStandardTime()">转时间</button>
+    <div class="ctx-sep"></div>
     <button class="img-ctxitem" onclick="encodeToBase64()">编码为 Base64</button>
     <button class="img-ctxitem" onclick="decodeFromBase64()">解码 Base64</button>
     <div class="ctx-sep"></div>
@@ -1827,11 +1851,165 @@ document.addEventListener('mousedown', function(e) {
   if (typeof ipc !== 'undefined' && ipc.send) ipc.send('update-date-input-hotkey', cfg.key);
 })();
 
+// ===== 时间戳转换快捷键设置 =====
+const TIMESTAMP_HOTKEY_KEY = 'timestamp_hotkey_config';
+const DEFAULT_TIMESTAMP_HOTKEYS = [
+  { mod: 'ctrl', key: '3', action: 'toTimestamp' },
+  { mod: 'ctrl', key: '4', action: 'toTime' }
+];
+let recordingTimestampSlot = 0;
+
+function getTimestampHotkeyConfig() {
+  try {
+    var saved = JSON.parse(localStorage.getItem(TIMESTAMP_HOTKEY_KEY));
+    if (Array.isArray(saved) && saved.length === 2) {
+      return saved.map(function(item, index) {
+        var fallback = DEFAULT_TIMESTAMP_HOTKEYS[index];
+        var mod = item && (item.mod === 'ctrl' || item.mod === 'alt') ? item.mod : fallback.mod;
+        var key = item && item.key ? String(item.key).toLowerCase() : fallback.key;
+        return { mod: mod, key: key, action: fallback.action };
+      });
+    }
+  } catch(e) {}
+  return DEFAULT_TIMESTAMP_HOTKEYS.map(function(item) {
+    return { mod: item.mod, key: item.key, action: item.action };
+  });
+}
+
+function refreshTimestampHotkeyDisplay(config) {
+  var cfg = config || getTimestampHotkeyConfig();
+  for (var i = 0; i < cfg.length; i++) {
+    var mod = document.getElementById('timestampMod' + (i + 1));
+    var key = document.getElementById('timestampHotkeyKey' + (i + 1));
+    if (mod) mod.value = cfg[i].mod;
+    if (key) key.textContent = getKeyNameDisplay(cfg[i].key).toUpperCase();
+  }
+}
+
+function getTimestampHotkeyControlsConfig() {
+  var saved = getTimestampHotkeyConfig();
+  return saved.map(function(item, index) {
+    var mod = document.getElementById('timestampMod' + (index + 1));
+    return {
+      mod: mod ? mod.value : item.mod,
+      key: item.key,
+      action: item.action
+    };
+  });
+}
+
+function findTimestampHotkeyConflict(config) {
+  if (config[0].mod === config[1].mod && config[0].key === config[1].key) {
+    return '两个时间戳转换快捷键不能相同';
+  }
+
+  var builtInCtrlKeys = ['z','s','b','i','f','h','c','v','a'];
+  for (var i = 0; i < config.length; i++) {
+    if (config[i].mod === 'ctrl' && builtInCtrlKeys.includes(config[i].key)) {
+      return 'Ctrl+' + config[i].key.toUpperCase() + ' 已被编辑器内置功能使用';
+    }
+  }
+
+  if (typeof getB64HotkeyConfig === 'function') {
+    var b64 = getB64HotkeyConfig();
+    for (var j = 0; j < config.length; j++) {
+      if (config[j].mod === 'ctrl' && b64 && b64.key && config[j].key === String(b64.key).toLowerCase()) {
+        return 'Ctrl+' + config[j].key.toUpperCase() + ' 已被 Base64 转换使用';
+      }
+    }
+  }
+
+  if (typeof getTransHotkeyConfig === 'function') {
+    var trans = getTransHotkeyConfig();
+    for (var k = 0; k < config.length; k++) {
+      for (var t = 0; t < trans.length; t++) {
+        if (config[k].mod === trans[t].mod && config[k].key === String(trans[t].key).toLowerCase()) {
+          return (config[k].mod === 'ctrl' ? 'Ctrl+' : 'Alt+') + config[k].key.toUpperCase() + ' 已被翻译快捷键使用';
+        }
+      }
+    }
+  }
+  return '';
+}
+
+function saveTimestampHotkeyConfig() {
+  var cfg = getTimestampHotkeyControlsConfig();
+  var conflict = findTimestampHotkeyConflict(cfg);
+  if (conflict) {
+    refreshTimestampHotkeyDisplay();
+    showMacAlert(conflict + '，请选择其他快捷键', '快捷键冲突');
+    return false;
+  }
+  localStorage.setItem(TIMESTAMP_HOTKEY_KEY, JSON.stringify(cfg));
+  refreshTimestampHotkeyDisplay(cfg);
+  return true;
+}
+
+function startRecordTimestampHotkey(slot) {
+  if (recordingTimestampSlot === slot) { stopRecordTimestampHotkey(); return; }
+  stopRecordHotkey();
+  stopRecordSmallHotkey();
+  stopRecordDateInputHotkey();
+  if (typeof stopRecordB64Hotkey === 'function') stopRecordB64Hotkey();
+  if (typeof stopRecordTransHotkey === 'function') stopRecordTransHotkey();
+  stopRecordTimestampHotkey();
+  recordingTimestampSlot = slot;
+  var el = document.getElementById('timestampHotkeyKey' + slot);
+  if (el) { el.classList.add('recording'); el.textContent = '\u2026'; }
+}
+
+function stopRecordTimestampHotkey() {
+  if (!recordingTimestampSlot) return;
+  var el = document.getElementById('timestampHotkeyKey' + recordingTimestampSlot);
+  if (el) el.classList.remove('recording');
+  recordingTimestampSlot = 0;
+  refreshTimestampHotkeyDisplay();
+}
+
+document.addEventListener('keydown', function(e) {
+  if (!recordingTimestampSlot) return;
+  e.preventDefault();
+  e.stopPropagation();
+
+  var keyName = '';
+  if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    keyName = e.key.toLowerCase();
+  } else if (/^F\d{1,2}$/.test(e.key)) {
+    keyName = e.key.toLowerCase();
+  }
+  if (!keyName) { stopRecordTimestampHotkey(); return; }
+
+  var slotIndex = recordingTimestampSlot - 1;
+  var cfg = getTimestampHotkeyConfig();
+  var mod = document.getElementById('timestampMod' + recordingTimestampSlot);
+  cfg[slotIndex].mod = mod ? mod.value : cfg[slotIndex].mod;
+  cfg[slotIndex].key = keyName;
+  var conflict = findTimestampHotkeyConflict(cfg);
+  if (conflict) {
+    stopRecordTimestampHotkey();
+    showMacAlert(conflict + '，请选择其他快捷键', '快捷键冲突');
+    return;
+  }
+  localStorage.setItem(TIMESTAMP_HOTKEY_KEY, JSON.stringify(cfg));
+  stopRecordTimestampHotkey();
+});
+
+document.addEventListener('mousedown', function(e) {
+  if (!recordingTimestampSlot) return;
+  var row1 = document.getElementById('timestampHotkeyRow1');
+  var row2 = document.getElementById('timestampHotkeyRow2');
+  if (!row1.contains(e.target) && !row2.contains(e.target)) stopRecordTimestampHotkey();
+});
+
+(function initTimestampHotkeySettings() {
+  refreshTimestampHotkeyDisplay();
+})();
+
 // ===== Base64 快捷键设置 =====
 const B64_HOTKEY_KEY = 'b64_hotkey_config';
 let recordingB64Hotkey = false;
 
-// 默认 Base64 快捷键：Ctrl+T（避免与翻译快捷键 Ctrl+R 冲突）
+// 默认 Base64 快捷键：Ctrl+R
 var defaultB64Hotkey = { key: 'r' };
 
 function getB64HotkeyConfig() {
@@ -1866,6 +2044,7 @@ function startRecordB64Hotkey() {
   // 如果唤起快捷键正在录制，先停止
   stopRecordHotkey();
   stopRecordDateInputHotkey();
+  stopRecordTimestampHotkey();
 
   recordingB64Hotkey = true;
   var el = document.getElementById('b64HotkeyKey');
@@ -1904,6 +2083,19 @@ function stopRecordB64Hotkey() {
     var blocked = ['z','s','b','i','f','h','c','v','a'];
     if (blocked.includes(keyName)) {
       showMacAlert('该按键与编辑器内置快捷键冲突，请选择其他按键', '提示');
+      stopRecordB64Hotkey();
+      return;
+    }
+
+    var timestampCfg = getTimestampHotkeyConfig();
+    if (timestampCfg.some(function(item) { return item.mod === 'ctrl' && item.key === keyName; })) {
+      showMacAlert('该按键与时间戳转换快捷键冲突，请选择其他按键', '快捷键冲突');
+      stopRecordB64Hotkey();
+      return;
+    }
+    var transCfg = getTransHotkeyConfig();
+    if (transCfg.some(function(item) { return item.mod === 'ctrl' && item.key === keyName; })) {
+      showMacAlert('该按键与翻译快捷键冲突，请选择其他按键', '快捷键冲突');
       stopRecordB64Hotkey();
       return;
     }
@@ -1961,11 +2153,22 @@ function saveTransHotkeyConfig() {
   // 冲突检测：与 Base64 快捷键冲突 → 弹窗提示
   var b64Cfg = getB64HotkeyConfig();
   if (b64Cfg && b64Cfg.key) {
-    var b64Mod = b64Cfg.ctrl ? 'ctrl' : '';
+    var b64Mod = 'ctrl';
     var b64Key = b64Cfg.key.toLowerCase();
     for (var i = 0; i < cfg.length; i++) {
       if (cfg[i].mod === b64Mod && cfg[i].key === b64Key) {
         showMacAlert('翻译快捷键 ' + (i+1) + ' 与 Base64 快捷键（Ctrl+' + b64Key.toUpperCase() + '）冲突！\n请修改其中一个。', '冲突警告');
+        refreshTransHotkeyDisplay();
+        return;
+      }
+    }
+  }
+
+  var timestampCfg = getTimestampHotkeyConfig();
+  for (var tc = 0; tc < cfg.length; tc++) {
+    for (var th = 0; th < timestampCfg.length; th++) {
+      if (cfg[tc].mod === timestampCfg[th].mod && cfg[tc].key === timestampCfg[th].key) {
+        showMacAlert('翻译快捷键 ' + (tc + 1) + ' 与时间戳转换快捷键冲突，请修改其中一个。', '冲突警告');
         refreshTransHotkeyDisplay();
         return;
       }
@@ -2032,6 +2235,24 @@ function stopRecordTransHotkey() {
 
     var slotIdx = recordingTransSlot - 1;
     var cfg = getTransHotkeyConfig();
+    var otherIdx = slotIdx === 0 ? 1 : 0;
+    if (cfg[slotIdx].mod === cfg[otherIdx].mod && keyName === cfg[otherIdx].key) {
+      showMacAlert('两个翻译快捷键不能相同，请选择其他按键', '快捷键冲突');
+      stopRecordTransHotkey();
+      return;
+    }
+    var b64Cfg = getB64HotkeyConfig();
+    if (cfg[slotIdx].mod === 'ctrl' && b64Cfg && keyName === String(b64Cfg.key).toLowerCase()) {
+      showMacAlert('该按键与 Base64 转换快捷键冲突，请选择其他按键', '快捷键冲突');
+      stopRecordTransHotkey();
+      return;
+    }
+    var timestampCfg = getTimestampHotkeyConfig();
+    if (timestampCfg.some(function(item) { return item.mod === cfg[slotIdx].mod && item.key === keyName; })) {
+      showMacAlert('该按键与时间戳转换快捷键冲突，请选择其他按键', '快捷键冲突');
+      stopRecordTransHotkey();
+      return;
+    }
     cfg[slotIdx].key = keyName;
     localStorage.setItem(TRANS_HOTKEY_KEY, JSON.stringify(cfg));
     stopRecordTransHotkey();
@@ -4460,6 +4681,113 @@ function deleteSelectedImg() {
   if (img) { img.remove(); saveNotepad(); }
 }
 
+
+// ============================================================
+//  时间戳转换
+// ============================================================
+
+function padTimestampDatePart(value) {
+  return String(value).padStart(2, '0');
+}
+
+function convertDateTextToTimestamp(text) {
+  var digits = String(text || '').replace(/\D/g, '');
+  if (digits.length !== 14) return null;
+
+  var year = Number(digits.slice(0, 4));
+  var month = Number(digits.slice(4, 6));
+  var day = Number(digits.slice(6, 8));
+  var hour = Number(digits.slice(8, 10));
+  var minute = Number(digits.slice(10, 12));
+  var second = Number(digits.slice(12, 14));
+  var date = new Date(year, month - 1, day, hour, minute, second, 0);
+
+  if (
+    !Number.isFinite(date.getTime()) ||
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day ||
+    date.getHours() !== hour ||
+    date.getMinutes() !== minute ||
+    date.getSeconds() !== second
+  ) {
+    return null;
+  }
+  return String(Math.floor(date.getTime() / 1000));
+}
+
+function convertTimestampTextToStandardTime(text) {
+  var value = String(text || '').trim();
+  if (!/^(?:\d{10}|\d{13})$/.test(value)) return null;
+
+  var milliseconds = value.length === 10 ? Number(value) * 1000 : Number(value);
+  var date = new Date(milliseconds);
+  if (!Number.isFinite(milliseconds) || !Number.isFinite(date.getTime())) return null;
+
+  return date.getFullYear() + '-' +
+    padTimestampDatePart(date.getMonth() + 1) + '-' +
+    padTimestampDatePart(date.getDate()) + ' ' +
+    padTimestampDatePart(date.getHours()) + ':' +
+    padTimestampDatePart(date.getMinutes()) + ':' +
+    padTimestampDatePart(date.getSeconds());
+}
+
+function convertSelectedTimestampText(converter) {
+  var sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) {
+    showMacAlert('文本异常', '提示');
+    return false;
+  }
+  var range = sel.getRangeAt(0);
+  var editor = document.getElementById('notepadEditor');
+  if (!editor || !editor.contains(range.commonAncestorContainer)) {
+    showMacAlert('文本异常', '提示');
+    return false;
+  }
+
+  var result = converter(sel.toString());
+  if (result === null) {
+    showMacAlert('文本异常', '提示');
+    return false;
+  }
+  document.execCommand('insertText', false, result);
+  saveNotepad();
+  return true;
+}
+
+function convertSelectionToTimestamp() {
+  hideTextCtxMenu();
+  return convertSelectedTimestampText(convertDateTextToTimestamp);
+}
+
+function convertSelectionToStandardTime() {
+  hideTextCtxMenu();
+  return convertSelectedTimestampText(convertTimestampTextToStandardTime);
+}
+
+(function initTimestampHotkeyListener() {
+  var editor = document.getElementById('notepadEditor');
+  if (!editor) return;
+  editor.addEventListener('keydown', function(e) {
+    if (recordingTimestampSlot) return;
+    if (e.shiftKey) return;
+
+    var cfg = getTimestampHotkeyConfig();
+    for (var i = 0; i < cfg.length; i++) {
+      var item = cfg[i];
+      var modMatch =
+        (item.mod === 'ctrl' && (e.ctrlKey || e.metaKey) && !e.altKey) ||
+        (item.mod === 'alt' && e.altKey && !e.ctrlKey && !e.metaKey);
+      if (!modMatch || String(e.key).toLowerCase() !== item.key) continue;
+
+      e.preventDefault();
+      e.stopPropagation();
+      if (item.action === 'toTimestamp') convertSelectionToTimestamp();
+      else convertSelectionToStandardTime();
+      return;
+    }
+  });
+})();
 
 // ============================================================
 //  Base64 编码 / 解码功能
