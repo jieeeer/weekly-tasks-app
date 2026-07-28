@@ -805,6 +805,108 @@ body.light-theme .status-btn.done { color: #059669; }
     }
     .update-close:hover { opacity: 1; }
 
+    /* ===== 更新公告弹窗 ===== */
+    .update-announcement-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(8, 10, 16, 0.66);
+      backdrop-filter: blur(4px);
+    }
+    .update-announcement-overlay.show { display: flex; }
+    .update-announcement-dialog {
+      width: min(480px, calc(100vw - 32px));
+      max-height: min(560px, calc(100vh - 48px));
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--card-bg, #292d3d);
+      border: 1px solid var(--card-border, rgba(255,255,255,0.14));
+      border-radius: 4px;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.46);
+    }
+    .update-announcement-header {
+      padding: 22px 24px 18px;
+      border-bottom: 1px solid var(--card-border, rgba(255,255,255,0.10));
+    }
+    .update-announcement-kicker {
+      margin-bottom: 6px;
+      color: #4ade80;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .update-announcement-title {
+      margin: 0;
+      color: var(--body-text-color, #f1f5f9);
+      font-size: 19px;
+      font-weight: 650;
+      line-height: 1.35;
+    }
+    .update-announcement-body {
+      min-height: 0;
+      overflow-y: auto;
+      padding: 20px 24px 16px;
+    }
+    .update-announcement-section-title {
+      margin-bottom: 12px;
+      color: var(--body-meta-color, #94a3b8);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .update-announcement-notes {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      gap: 10px;
+      color: var(--body-text-color, #e2e8f0);
+      font-size: 14px;
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+    }
+    .update-announcement-notes li::marker { color: #4ade80; }
+    .update-announcement-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 16px 24px 20px;
+      border-top: 1px solid var(--card-border, rgba(255,255,255,0.10));
+    }
+    .update-announcement-btn {
+      min-width: 92px;
+      height: 36px;
+      padding: 0 18px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .update-announcement-btn.primary {
+      background: #22c55e;
+      color: #07130b;
+    }
+    .update-announcement-btn.primary:hover { background: #4ade80; }
+    .update-announcement-btn.secondary {
+      background: transparent;
+      border-color: var(--card-border, rgba(255,255,255,0.18));
+      color: var(--body-text-color, #e2e8f0);
+    }
+    .update-announcement-btn.secondary:hover {
+      background: var(--accent-bg, rgba(255,255,255,0.08));
+    }
+    body.light-theme .update-announcement-overlay { background: rgba(45, 42, 36, 0.42); }
+    body.light-theme .update-announcement-dialog { background: rgba(255,252,245,0.99); }
+    body.light-theme .update-announcement-kicker,
+    body.light-theme .update-announcement-notes li::marker { color: #15803d; }
+    body.light-theme .update-announcement-btn.primary { background: #16a34a; color: #fff; }
+    body.light-theme .update-announcement-btn.primary:hover { background: #15803d; }
+
     /* 大屏幕：增加 padding，内容不会贴边 */
     @media screen and (min-width: 1200px) {
       .header-inner { padding: 0 48px; }
@@ -835,6 +937,24 @@ body.light-theme .status-btn.done { color: #059669; }
   <span class="update-msg" id="updateMsg">正在检查更新...</span>
   <div class="update-actions" id="updateActions"></div>
   <span class="update-close" onclick="dismissUpdateBanner()">&times;</span>
+</div>
+
+<!-- 更新公告弹窗 -->
+<div class="update-announcement-overlay" id="updateAnnouncement" aria-hidden="true">
+  <section class="update-announcement-dialog" role="dialog" aria-modal="true" aria-labelledby="updateAnnouncementTitle">
+    <header class="update-announcement-header">
+      <div class="update-announcement-kicker">版本更新</div>
+      <h2 class="update-announcement-title" id="updateAnnouncementTitle">发现新版本</h2>
+    </header>
+    <div class="update-announcement-body">
+      <div class="update-announcement-section-title">本次更新内容</div>
+      <ul class="update-announcement-notes" id="updateAnnouncementNotes"></ul>
+    </div>
+    <footer class="update-announcement-actions">
+      <button class="update-announcement-btn secondary" type="button" onclick="handleUpdateAnnouncementAction(false)">取消</button>
+      <button class="update-announcement-btn primary" id="updateAnnouncementConfirm" type="button" onclick="handleUpdateAnnouncementAction(true)">更新</button>
+    </footer>
+  </section>
 </div>
 
 <!-- macOS Title Bar -->
@@ -5176,10 +5296,79 @@ async function translateSelection(targetLang) {
 var _updateVersion = '';
 var _asarReady = false;  // 标记 asar 已下载待重启
 var _asarDownloading = false;
+var _updateAnnouncementAction = '';
+var _updateAnnouncementReturnFocus = null;
+var _updateDownloadInBackground = false;
+
+function normalizeUpdateNotes(notes) {
+  var values = Array.isArray(notes) ? notes : String(notes || '').split(/\r?\n/);
+  var normalized = values
+    .map(function(note) { return String(note || '').trim(); })
+    .filter(Boolean)
+    .slice(0, 8);
+  return normalized.length ? normalized : ['优化应用体验并修复已知问题'];
+}
+
+function showUpdateAnnouncement(version, notes, action) {
+  var overlay = document.getElementById('updateAnnouncement');
+  var title = document.getElementById('updateAnnouncementTitle');
+  var list = document.getElementById('updateAnnouncementNotes');
+  var confirmButton = document.getElementById('updateAnnouncementConfirm');
+  if (!overlay || !title || !list) return;
+
+  _updateVersion = version || '';
+  _updateAnnouncementAction = action || 'asar';
+  _updateAnnouncementReturnFocus = document.activeElement;
+
+  title.textContent = '发现新版本 v' + _updateVersion;
+  list.innerHTML = '';
+  normalizeUpdateNotes(notes).forEach(function(note) {
+    var item = document.createElement('li');
+    item.textContent = note;
+    list.appendChild(item);
+  });
+
+  overlay.setAttribute('aria-hidden', 'false');
+  overlay.classList.add('show');
+  if (confirmButton) {
+    setTimeout(function() { confirmButton.focus(); }, 0);
+  }
+}
+
+function hideUpdateAnnouncement() {
+  var overlay = document.getElementById('updateAnnouncement');
+  if (overlay) {
+    overlay.classList.remove('show');
+    overlay.setAttribute('aria-hidden', 'true');
+  }
+  if (_updateAnnouncementReturnFocus && typeof _updateAnnouncementReturnFocus.focus === 'function') {
+    _updateAnnouncementReturnFocus.focus();
+  }
+  _updateAnnouncementReturnFocus = null;
+  _updateAnnouncementAction = '';
+}
+
+function handleUpdateAnnouncementAction(shouldUpdate) {
+  var action = _updateAnnouncementAction || 'asar';
+  hideUpdateAnnouncement();
+
+  if (!shouldUpdate) {
+    _updateDownloadInBackground = false;
+    try { ipcRenderer.send('pet-state', 'idle'); } catch(e) {}
+    return;
+  }
+
+  _updateDownloadInBackground = true;
+  setTimeout(function() {
+    if (action === 'installer') downloadUpdate({ background: true });
+    else downloadAsarUpdate({ background: true });
+  }, 0);
+}
 
 function setAsarDownloadRetry(message) {
   _asarReady = false;
   _asarDownloading = false;
+  _updateDownloadInBackground = false;
   try { ipcRenderer.send('pet-state', 'failed'); } catch(e) {}
   var banner = document.getElementById('updateBanner');
   var msg = document.getElementById('updateMsg');
@@ -5198,6 +5387,7 @@ function checkForUpdatesFromSettings() {
   // 自动关闭设置面板
   var panel = document.getElementById('settingsPanel');
   if (panel) panel.classList.remove('show');
+  hideUpdateAnnouncement();
 
   var banner = document.getElementById('updateBanner');
   var msg = document.getElementById('updateMsg');
@@ -5218,13 +5408,9 @@ function checkForUpdatesFromSettings() {
       _updateVersion = result.version || '';
       _asarReady = false;
       _asarDownloading = false;
-      msg.textContent = '发现新版本 v' + _updateVersion + '，是否下载并更新？';
-      if (actions) {
-        actions.innerHTML =
-          '<button class="update-btn primary" onclick="downloadAsarUpdate()">立即下载并更新</button>' +
-          '<button class="update-btn secondary" onclick="dismissUpdateBanner()">稍后再说</button>';
-      }
-      banner.className = 'update-banner show';
+      banner.className = 'update-banner';
+      if (actions) actions.innerHTML = '';
+      showUpdateAnnouncement(_updateVersion, result.releaseNotes, 'asar');
     } else if (result.status === 'error') {
       msg.textContent = '更新检查失败：' + (result.error || '未知错误');
       banner.className = 'update-banner show';
@@ -5256,21 +5442,24 @@ function applyAsarUpdate() {
   });
 }
 
-function downloadAsarUpdate() {
+function downloadAsarUpdate(options) {
   if (_asarDownloading) return;
+  var runInBackground = !!(options && options.background);
   _asarDownloading = true;
   _asarReady = false;
+  _updateDownloadInBackground = runInBackground;
   try { ipcRenderer.send('pet-state', 'running'); } catch(e) {}
   var banner = document.getElementById('updateBanner');
   var msg = document.getElementById('updateMsg');
   var actions = document.getElementById('updateActions');
   if (msg) msg.textContent = '正在下载更新...';
-  if (banner) banner.className = 'update-banner show downloading';
+  if (banner) banner.className = runInBackground ? 'update-banner downloading' : 'update-banner show downloading';
   if (actions) actions.innerHTML = '';
   ipc.invoke('check-for-asar-update').then(function(result) {
     _asarDownloading = false;
     if (result && result.status === 'downloaded') {
       _asarReady = true;
+      _updateDownloadInBackground = false;
       try { ipcRenderer.send('pet-state', 'waving'); } catch(e) {}
       if (msg) msg.textContent = '下载完成，重启即可完成更新';
       if (actions) {
@@ -5318,37 +5507,33 @@ ipcRenderer.on('update-status', function(_event, data) {
       _updateVersion = data.version || '';
       _asarReady = false;
       _asarDownloading = false;
-      msg.textContent = '发现新版本 v' + _updateVersion + '，是否下载并更新？';
-      if (actions) {
-        actions.innerHTML =
-          '<button class="update-btn primary" onclick="downloadAsarUpdate()">立即下载并更新</button>' +
-          '<button class="update-btn secondary" onclick="dismissUpdateBanner()">稍后再说</button>';
-      }
-      banner.className = 'update-banner show';
+      if (actions) actions.innerHTML = '';
+      showUpdateAnnouncement(_updateVersion, data.releaseNotes, 'asar');
       break;
     case 'checking':
+      hideUpdateAnnouncement();
       msg.textContent = '正在检查更新...';
       banner.classList.add('show');
       break;
     case 'available':
       _updateVersion = data.version || '';
-      msg.textContent = '发现新版本 v' + _updateVersion + '，是否更新？';
-      if (actions) actions.innerHTML =
-        '<button class="update-btn primary" onclick="downloadUpdate()">立即下载</button>' +
-        '<button class="update-btn secondary" onclick="dismissUpdateBanner()">稍后</button>';
-      banner.classList.add('show');
+      if (actions) actions.innerHTML = '';
+      showUpdateAnnouncement(_updateVersion, data.releaseNotes, 'installer');
       break;
     case 'not-available':
+      hideUpdateAnnouncement();
       msg.textContent = '已是最新版本';
       banner.classList.add('show');
       setTimeout(function() { banner.classList.remove('show'); }, 3000);
       break;
     case 'downloading':
       msg.textContent = '正在下载更新... ' + (data.percent || 0) + '%';
-      banner.classList.add('show', 'downloading');
+      if (_updateDownloadInBackground) banner.className = 'update-banner downloading';
+      else banner.classList.add('show', 'downloading');
       if (actions) actions.innerHTML = '<button class="update-btn secondary" onclick="dismissUpdateBanner()">后台下载</button>';
       break;
     case 'downloaded':
+      _updateDownloadInBackground = false;
       msg.textContent = '更新已下载完成，重启应用即可完成更新';
       if (actions) actions.innerHTML =
         '<button class="update-btn primary" onclick="quitAndInstall()">立即重启并更新</button>' +
@@ -5362,6 +5547,7 @@ ipcRenderer.on('update-status', function(_event, data) {
       banner.className = 'update-banner show downloaded';
       break;
     case 'error':
+      _updateDownloadInBackground = false;
       msg.textContent = '更新检查失败：' + (data.error || '未知错误');
       if (actions) actions.innerHTML = '<button class="update-btn secondary" onclick="dismissUpdateBanner()">关闭</button>';
       banner.classList.add('show');
@@ -5369,8 +5555,18 @@ ipcRenderer.on('update-status', function(_event, data) {
   }
 });
 
-function downloadUpdate() {
-  ipcRenderer.invoke('start-update-download').catch(function() {});
+function downloadUpdate(options) {
+  var runInBackground = !!(options && options.background);
+  _updateDownloadInBackground = runInBackground;
+  var banner = document.getElementById('updateBanner');
+  if (runInBackground && banner) banner.className = 'update-banner';
+  return ipcRenderer.invoke('start-update-download').then(function(result) {
+    if (result && result.success !== false) return result;
+    _updateDownloadInBackground = false;
+    return result;
+  }).catch(function() {
+    _updateDownloadInBackground = false;
+  });
 }
 
 function quitAndInstall() {

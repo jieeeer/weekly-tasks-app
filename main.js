@@ -276,6 +276,29 @@ function getReleaseVersion(source, data) {
   return String(raw || '').replace(/^v/, '');
 }
 
+function parseReleaseNotes(value) {
+  const raw = Array.isArray(value)
+    ? value.map(item => {
+        if (typeof item === 'string') return item;
+        if (!item || typeof item !== 'object') return '';
+        return item.note || item.notes || item.body || item.text || '';
+      }).join('\n')
+    : String(value || '');
+
+  return raw
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line && !/^#{1,6}\s+/.test(line) && !/^[-=_]{3,}$/.test(line))
+    .map(line => line
+      .replace(/^[-*+]\s+/, '')
+      .replace(/^\d+[.)]\s+/, '')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[*_`]/g, '')
+      .trim())
+    .filter(Boolean)
+    .slice(0, 8);
+}
+
 function parseGiteeReleaseDirectory(data) {
   if (!Array.isArray(data)) return null;
   const versions = data
@@ -321,7 +344,13 @@ async function resolveAsarRelease() {
       const assetUrl = getAsarAssetUrl(source, r.data, version);
       if (!assetUrl) throw new Error(`${source.name} 未找到 ${ASAR_ASSET_NAME}`);
       console.log(`[Update] ${source.name} latest: v${version}`);
-      return { source: source.name, kind: source.kind, version, assetUrl };
+      return {
+        source: source.name,
+        kind: source.kind,
+        version,
+        assetUrl,
+        releaseNotes: parseReleaseNotes(r.data.body || r.data.releaseNotes)
+      };
     } catch (e) {
       console.log(`[Update] ${source.name} 查询失败: ${e.message}`);
       return { source: source.name, error: e.message };
@@ -342,7 +371,12 @@ async function resolveAsarRelease() {
 
   const latestVersion = available[0].version;
   const candidates = available.filter(item => compareVersions(item.version, latestVersion) === 0);
-  const latest = { ...candidates[0], candidates };
+  const notesCandidate = candidates.find(item => Array.isArray(item.releaseNotes) && item.releaseNotes.length);
+  const latest = {
+    ...candidates[0],
+    candidates,
+    releaseNotes: notesCandidate ? notesCandidate.releaseNotes : []
+  };
   console.log(`[Update] Final latest: v${latest.version} from ${latest.source}`);
   return latest;
 }
@@ -354,7 +388,12 @@ async function checkAsarVersion() {
   if (compareVersions(release.version, currentVer) <= 0) {
     return { status: 'not-available', version: currentVer };
   }
-  return { status: 'available', version: release.version, source: release.source };
+  return {
+    status: 'available',
+    version: release.version,
+    source: release.source,
+    releaseNotes: release.releaseNotes || []
+  };
 }
 
 async function downloadFromGiteeContentApi(url, destPath) {
@@ -450,7 +489,12 @@ async function checkAsarUpdate() {
     // 如果已有相同版本的待更新文件，直接返回
     if (_pendingAsarPath && fs.existsSync(_pendingAsarPath) && _pendingVersion === latestVer) {
       console.log(`[Update] 已有待更新文件 v${latestVer}，跳过重复下载`);
-      return { status: 'downloaded', version: latestVer, source: 'cached' };
+      return {
+        status: 'downloaded',
+        version: latestVer,
+        source: 'cached',
+        releaseNotes: release.releaseNotes || []
+      };
     }
     if (_pendingAsarPath && !fs.existsSync(_pendingAsarPath)) {
       clearPendingAsarUpdate('旧待更新文件已不存在');
@@ -485,7 +529,12 @@ async function checkAsarUpdate() {
 
     _pendingAsarPath = tmpAsar;
     _pendingVersion = latestVer;
-    return { status: 'downloaded', version: latestVer, source: downloadedSource.name };
+    return {
+      status: 'downloaded',
+      version: latestVer,
+      source: downloadedSource.name,
+      releaseNotes: release.releaseNotes || []
+    };
   } catch (e) {
     clearPendingAsarUpdate('下载失败：' + e.message);
     cleanupFiles(tmpFile, tmpAsar);
@@ -593,7 +642,13 @@ function setupAutoUpdater() {
       sendPetState('waiting');
     });
     autoUpdater.on('update-available', (info) => {
-      if (mainWindow) mainWindow.webContents.send('update-status', { status: 'available', version: info.version });
+      if (mainWindow) {
+        mainWindow.webContents.send('update-status', {
+          status: 'available',
+          version: info.version,
+          releaseNotes: parseReleaseNotes(info.releaseNotes)
+        });
+      }
       sendPetState('running');
     });
     autoUpdater.on('update-not-available', () => {
@@ -678,10 +733,14 @@ function createTray() {
     { label: '检查更新', click: async () => {
       showWindow();
       try {
-        const result = await checkAsarUpdate();
+        const result = await checkAsarVersion();
         if (mainWindow) {
-          if (result.status === 'downloaded') {
-            mainWindow.webContents.send('update-status', { status: 'asar-ready', version: result.version });
+          if (result.status === 'available') {
+            mainWindow.webContents.send('update-status', {
+              status: 'asar-version-available',
+              version: result.version,
+              releaseNotes: result.releaseNotes || []
+            });
           } else if (result.status === 'not-available') {
             mainWindow.webContents.send('update-status', { status: 'not-available', version: result.version });
           }
@@ -1133,7 +1192,11 @@ app.whenReady().then(() => {
     try {
       const result = await checkAsarVersion();
       if (result.status === 'available' && mainWindow) {
-        mainWindow.webContents.send('update-status', { status: 'asar-version-available', version: result.version });
+        mainWindow.webContents.send('update-status', {
+          status: 'asar-version-available',
+          version: result.version,
+          releaseNotes: result.releaseNotes || []
+        });
       }
     } catch (e) { console.log('[AutoUpdate] 静默检查失败:', e.message); }
   }, 5000);

@@ -1,13 +1,14 @@
 {
   "name": "weekly-tasks-memo",
-  "version": "1.4.7",
+  "version": "1.4.9",
   "description": "Weekly Tasks Memo - frameless desktop app",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "check": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-project.ps1",
     "sync:gitee-assets": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sync-gitee-assets.ps1",
-    "test:update-sources": "node scripts/test-update-sources.js"
+    "test:update-sources": "node scripts/test-update-sources.js",
+    "test:update-announcement": "node scripts/test-update-announcement.js"
   },
   "author": "",
   "license": "MIT",
