@@ -4810,8 +4810,62 @@ function padTimestampDatePart(value) {
   return String(value).padStart(2, '0');
 }
 
+function formatTimestampTimezoneOffset(offsetMinutes) {
+  var sign = offsetMinutes >= 0 ? '+' : '-';
+  var absoluteMinutes = Math.abs(offsetMinutes);
+  var hours = Math.floor(absoluteMinutes / 60);
+  var minutes = absoluteMinutes % 60;
+  return 'UTC' + sign + hours + (minutes ? ':' + padTimestampDatePart(minutes) : '');
+}
+
+function formatLocalTimezoneOffset(date) {
+  return formatTimestampTimezoneOffset(-date.getTimezoneOffset());
+}
+
+function parseTimestampTimezoneSuffix(text) {
+  var value = String(text || '').trim();
+  var match = value.match(/\s*[（(]\s*(?:UTC|UCT)\s*([+-]?)(\d{1,2})(?::([0-5]\d))?\s*[）)]\s*$/i);
+  if (!match) {
+    var hasInvalidTimezoneSuffix = /[（(]\s*(?:UTC|UCT)[^）)]*[）)]\s*$/i.test(value);
+    return { value: value, offsetMinutes: null, label: '', valid: !hasInvalidTimezoneSuffix };
+  }
+
+  var hours = Number(match[2]);
+  var minutes = Number(match[3] || 0);
+  if (hours > 14 || (hours === 14 && minutes !== 0)) {
+    return { value: value, offsetMinutes: null, label: '', valid: false };
+  }
+
+  var direction = match[1] === '-' ? -1 : 1;
+  var offsetMinutes = direction * (hours * 60 + minutes);
+  return {
+    value: value.slice(0, match.index).trim(),
+    offsetMinutes: offsetMinutes,
+    label: formatTimestampTimezoneOffset(offsetMinutes),
+    valid: true
+  };
+}
+
+function formatTimestampDate(date, useUtcFields) {
+  var year = useUtcFields ? date.getUTCFullYear() : date.getFullYear();
+  var month = useUtcFields ? date.getUTCMonth() + 1 : date.getMonth() + 1;
+  var day = useUtcFields ? date.getUTCDate() : date.getDate();
+  var hour = useUtcFields ? date.getUTCHours() : date.getHours();
+  var minute = useUtcFields ? date.getUTCMinutes() : date.getMinutes();
+  var second = useUtcFields ? date.getUTCSeconds() : date.getSeconds();
+  return year + '-' +
+    padTimestampDatePart(month) + '-' +
+    padTimestampDatePart(day) + ' ' +
+    padTimestampDatePart(hour) + ':' +
+    padTimestampDatePart(minute) + ':' +
+    padTimestampDatePart(second);
+}
+
 function convertDateTextToTimestamp(text) {
-  var digits = String(text || '').replace(/\D/g, '');
+  var timezone = parseTimestampTimezoneSuffix(text);
+  if (!timezone.valid) return null;
+
+  var digits = timezone.value.replace(/\D/g, '');
   if (digits.length !== 14) return null;
 
   var year = Number(digits.slice(0, 4));
@@ -4820,6 +4874,25 @@ function convertDateTextToTimestamp(text) {
   var hour = Number(digits.slice(8, 10));
   var minute = Number(digits.slice(10, 12));
   var second = Number(digits.slice(12, 14));
+
+  if (timezone.offsetMinutes !== null) {
+    var utcDate = new Date(0);
+    utcDate.setUTCFullYear(year, month - 1, day);
+    utcDate.setUTCHours(hour, minute, second, 0);
+    if (
+      utcDate.getUTCFullYear() !== year ||
+      utcDate.getUTCMonth() !== month - 1 ||
+      utcDate.getUTCDate() !== day ||
+      utcDate.getUTCHours() !== hour ||
+      utcDate.getUTCMinutes() !== minute ||
+      utcDate.getUTCSeconds() !== second
+    ) {
+      return null;
+    }
+    var utcMilliseconds = utcDate.getTime() - timezone.offsetMinutes * 60 * 1000;
+    return String(Math.floor(utcMilliseconds / 1000)) + '（' + timezone.label + '）';
+  }
+
   var date = new Date(year, month - 1, day, hour, minute, second, 0);
 
   if (
@@ -4833,23 +4906,27 @@ function convertDateTextToTimestamp(text) {
   ) {
     return null;
   }
-  return String(Math.floor(date.getTime() / 1000));
+  return String(Math.floor(date.getTime() / 1000)) +
+    '（' + formatLocalTimezoneOffset(date) + '）';
 }
 
 function convertTimestampTextToStandardTime(text) {
-  var value = String(text || '').trim();
+  var timezone = parseTimestampTimezoneSuffix(text);
+  if (!timezone.valid) return null;
+
+  var value = timezone.value;
   if (!/^(?:\d{10}|\d{13})$/.test(value)) return null;
 
   var milliseconds = value.length === 10 ? Number(value) * 1000 : Number(value);
   var date = new Date(milliseconds);
   if (!Number.isFinite(milliseconds) || !Number.isFinite(date.getTime())) return null;
 
-  return date.getFullYear() + '-' +
-    padTimestampDatePart(date.getMonth() + 1) + '-' +
-    padTimestampDatePart(date.getDate()) + ' ' +
-    padTimestampDatePart(date.getHours()) + ':' +
-    padTimestampDatePart(date.getMinutes()) + ':' +
-    padTimestampDatePart(date.getSeconds());
+  if (timezone.offsetMinutes !== null) {
+    var offsetDate = new Date(milliseconds + timezone.offsetMinutes * 60 * 1000);
+    return formatTimestampDate(offsetDate, true) + '（' + timezone.label + '）';
+  }
+
+  return formatTimestampDate(date, false) + '（' + formatLocalTimezoneOffset(date) + '）';
 }
 
 function convertSelectedTimestampText(converter) {
