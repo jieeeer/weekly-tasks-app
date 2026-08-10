@@ -1,6 +1,6 @@
 {
   "name": "weekly-tasks-memo",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Weekly Tasks Memo - frameless desktop app",
   "main": "main.js",
   "scripts": {
@@ -8,7 +8,14 @@
     "check": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-project.ps1",
     "sync:gitee-assets": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sync-gitee-assets.ps1",
     "test:update-sources": "node scripts/test-update-sources.js",
-    "test:update-announcement": "node scripts/test-update-announcement.js"
+    "test:update-announcement": "node scripts/test-update-announcement.js",
+    "test:release-notes": "node scripts/test-release-notes.js",
+    "release:notes:check": "node scripts/release-notes.js check",
+    "release:notes:render": "node scripts/release-notes.js render",
+    "release:check": "npm run check && npm run release:notes:check && npm run test:update-announcement && npm run test:release-notes",
+    "release:publish": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-github-release.ps1",
+    "test:pet-architecture": "node scripts/test-pet-architecture.js",
+    "test:file-dialog": "node scripts/test-file-dialog-bridge.js"
   },
   "author": "",
   "license": "MIT",

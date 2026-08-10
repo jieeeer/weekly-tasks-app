@@ -1,0 +1,22 @@
+{
+  "version": "1.5.0",
+  "publicNotes": [
+    {
+      "type": "feature",
+      "text": "时间戳与标准时间转换结果新增 UTC 时区标识"
+    },
+    {
+      "type": "improvement",
+      "text": "输入带 UTC 时区后缀时，优先按指定时区进行双向转换"
+    },
+    {
+      "type": "improvement",
+      "text": "未输入时区后缀时，自动使用电脑当前本地时区"
+    },
+    {
+      "type": "feature",
+      "text": "支持 UTC+5:30 等非整点时区，并校验异常时区文本"
+    }
+  ],
+  "internalChanges": []
+}

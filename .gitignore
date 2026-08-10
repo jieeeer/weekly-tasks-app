@@ -15,6 +15,7 @@ releases/
 latest.yml
 build-log.txt
 run-log.txt
+artifacts/release-notes-v*.md
 
 # Local automation and one-off upload helpers
 *.bat

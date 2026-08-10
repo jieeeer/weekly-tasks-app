@@ -1,15 +1,8 @@
 const assert = require('assert');
 const fs = require('fs');
+const PetCatalog = require('../pet-catalog');
 
-const petFiles = [
-  'pet-doraemon.webp',
-  'pet-jinx.webp',
-  'pet-kabi.webp',
-  'pet-pikachu.webp',
-  'pet-raze.webp',
-  'pet-seraphine.webp',
-  'pet-teemo.webp'
-];
+const petFiles = PetCatalog.PETS.filter((pet) => pet.id !== 'codenono').map((pet) => pet.sprite);
 
 const packageJson = JSON.parse(fs.readFileSync('_gitee_assets_wt/package.json', 'utf8'));
 const files = packageJson.build.files;
@@ -18,15 +11,10 @@ for (const petFile of petFiles) {
 }
 
 const petHtml = fs.readFileSync('pet.html', 'utf8');
-for (const petFile of petFiles) {
-  const entryPattern = new RegExp(`sprite:\\s*'${petFile.replace('.', '\\.')}'\\s*,\\s*needsDownload:\\s*false`);
-  assert(entryPattern.test(petHtml), `pet.html must use bundled ${petFile}`);
-}
+assert(petHtml.includes('<script src="pet-catalog.js"></script>'), 'pet.html must load the shared pet catalog');
 
 const weeklyHtml = fs.readFileSync('weekly-tasks.html', 'utf8');
-for (const petFile of petFiles) {
-  const entryPattern = new RegExp(`sprite:\\s*'${petFile.replace('.', '\\.')}'\\s*,\\s*needsDownload:\\s*false`);
-  assert(entryPattern.test(weeklyHtml), `weekly-tasks.html must use bundled ${petFile}`);
-}
+assert(weeklyHtml.includes('<script src="pet-catalog.js"></script>'), 'weekly-tasks.html must load the shared pet catalog');
+assert.strictEqual(new Set(PetCatalog.PETS.map((pet) => pet.id)).size, PetCatalog.PETS.length, 'pet ids must be unique');
 
 console.log('bundled pet tests passed');

@@ -1,0 +1,15 @@
+{
+  "version": "0.0.0",
+  "publicNotes": [
+    {
+      "type": "feature",
+      "text": "Describe what the user can now see or do"
+    }
+  ],
+  "internalChanges": [
+    {
+      "type": "architecture",
+      "text": "Describe framework or implementation changes for repository history"
+    }
+  ]
+}

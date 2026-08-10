@@ -5,6 +5,12 @@ $assetsRoot = Join-Path $root '_gitee_assets_wt'
 
 $mirroredFiles = @(
   'main.js',
+  'preload-main.js',
+  'preload-pet.js',
+  'pet-catalog.js',
+  'pet-controller.js',
+  'pet-state-machine.js',
+  'pet-surface-layout.js',
   'weekly-tasks.html',
   'pet.html',
   'spritesheet.webp'

@@ -48,6 +48,18 @@ assert.strictEqual(
   JSON.stringify(['新增更新公告', '修复 下载提示', '优化后台下载'])
 );
 assert.strictEqual(mainSandbox.parseReleaseNotes('').length, 0);
+assert.deepStrictEqual(
+  Array.from(mainSandbox.parseReleaseNotes([
+    '# v2.0.0',
+    '<!-- workbuddy:public-notes:start -->',
+    '## Visible changes',
+    '- Added a pet information panel',
+    '<!-- workbuddy:public-notes:end -->',
+    '## Internal changes',
+    '- Refactored the IPC framework'
+  ].join('\n'))),
+  ['Added a pet information panel']
+);
 assert.strictEqual(mainSandbox.parseReleaseNotes(Array.from({ length: 10 }, (_, i) => `条目 ${i + 1}`)).length, 8);
 assert.match(mainSource, /releaseNotes:\s*release\.releaseNotes\s*\|\|\s*\[\]/);
 assert.match(mainSource, /releaseNotes:\s*parseReleaseNotes\(info\.releaseNotes\)/);

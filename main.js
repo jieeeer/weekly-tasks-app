@@ -1,8 +1,12 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, globalShortcut, Menu, net } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, globalShortcut, Menu, net, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { exec, spawn } = require('child_process');
 const os = require('os');
+const crypto = require('crypto');
+const PetCatalog = require('./pet-catalog');
+const { PetController, DOMAIN_EVENT_TYPES } = require('./pet-controller');
+const PetSurfaceLayout = require('./pet-surface-layout');
 
 function guardProcessStream(stream, streamName) {
   if (!stream || typeof stream.on !== 'function') return;
@@ -46,6 +50,9 @@ const ASAR_ASSET_NAME = envOrDefault('WEEKLY_TASKS_ASAR_ASSET_NAME', 'app.asar')
 const RELEASE_VERSION = envOrDefault('WEEKLY_TASKS_RELEASE_VERSION', (app.getVersion ? app.getVersion() : '1.4.1'));
 const GITEE_ASSETS_REF = envOrDefault('WEEKLY_TASKS_GITEE_ASSETS_REF', `update-assets-v${RELEASE_VERSION}`);
 const PROXY_URL = envOrDefault('WEEKLY_TASKS_PROXY_URL');
+const BAIDU_TRANS_APP_ID = envOrDefault('WEEKLY_TASKS_BAIDU_TRANS_APP_ID', '20260514002613257');
+const BAIDU_TRANS_KEY = envOrDefault('WEEKLY_TASKS_BAIDU_TRANS_KEY', 'm_0SQrumzy0kOnlLiQpV');
+const BAIDU_TRANS_URL = 'https://fanyi-api.baidu.com/api/trans/vip/translate';
 const ASAR_UPDATE_SOURCES = [
   { name: 'Gitee contents API 国内直连', api: appendQuery(`https://gitee.com/api/v5/repos/${GITEE_REPO}/contents/releases`, { access_token: GITEE_TOKEN, ref: GITEE_ASSETS_REF || undefined }), token: null, kind: 'gitee-api' },
   { name: 'GitHub 官方', api: `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, token: GITHUB_TOKEN, kind: 'github' }
@@ -74,6 +81,189 @@ const SMALL_WINDOW_WIDTH = 380;
 const SMALL_WINDOW_HEIGHT = 320;
 let petVisible = true;
 let _petDragStartX = 0, _petDragStartY = 0;
+let petSettingsCache = null;
+let petSettingsWriteTimer = null;
+let petAnchor = null;
+let petSurfaceMode = 'collapsed';
+let currentPetSurfaceLayout = null;
+let petSurfaceInteractive = null;
+
+const petController = new PetController((intent) => {
+  if (petWindow && !petWindow.isDestroyed()) {
+    petWindow.webContents.send('pet-intent', intent);
+  }
+}, {
+  onActivityStatus(status) {
+    if (loadPetSettings().activityStatus !== status) updatePetSettings({ activityStatus: status });
+  }
+});
+
+function getDefaultPetSettings() {
+  return {
+    version: 2,
+    selectedPetId: 'codenono',
+    names: {},
+    scale: 1,
+    position: null,
+    companionStartedAt: new Date().toISOString(),
+    activityStatus: 'slacking',
+    migratedFromLocalStorage: false
+  };
+}
+
+function normalizePetSettings(value) {
+  const source = value && typeof value === 'object' ? value : {};
+  const defaults = getDefaultPetSettings();
+  const selectedPetId = PetCatalog.has(source.selectedPetId) ? source.selectedPetId : defaults.selectedPetId;
+  const names = {};
+  if (source.names && typeof source.names === 'object' && !Array.isArray(source.names)) {
+    PetCatalog.PETS.forEach((pet) => {
+      const name = String(source.names[pet.id] || '').trim().replace(/\s+/g, ' ').slice(0, 8);
+      if (name) names[pet.id] = name;
+    });
+  }
+  const rawScale = Number(source.scale);
+  const scale = Number.isFinite(rawScale) ? Math.min(2, Math.max(0.5, rawScale)) : defaults.scale;
+  let position = null;
+  if (source.position && Number.isFinite(Number(source.position.x)) && Number.isFinite(Number(source.position.y))) {
+    position = { x: Math.round(Number(source.position.x)), y: Math.round(Number(source.position.y)) };
+  }
+  const rawCompanionStartedAt = new Date(source.companionStartedAt).getTime();
+  const companionStartedAt = Number.isFinite(rawCompanionStartedAt) && rawCompanionStartedAt <= Date.now()
+    ? new Date(rawCompanionStartedAt).toISOString()
+    : defaults.companionStartedAt;
+  return {
+    version: 2,
+    selectedPetId,
+    names,
+    scale,
+    position,
+    companionStartedAt,
+    activityStatus: PetCatalog.normalizeActivityStatus(source.activityStatus),
+    migratedFromLocalStorage: source.migratedFromLocalStorage === true
+  };
+}
+
+function getPetSettingsPath() {
+  return path.join(app.getPath('userData'), 'pet-settings.json');
+}
+
+function loadPetSettings() {
+  if (petSettingsCache) return petSettingsCache;
+  try {
+    const storedSettings = JSON.parse(fs.readFileSync(getPetSettingsPath(), 'utf8'));
+    petSettingsCache = normalizePetSettings(storedSettings);
+    if (storedSettings.version !== petSettingsCache.version || !storedSettings.companionStartedAt || !storedSettings.activityStatus) {
+      schedulePetSettingsWrite();
+    }
+  } catch (_) {
+    petSettingsCache = getDefaultPetSettings();
+    schedulePetSettingsWrite();
+  }
+  return petSettingsCache;
+}
+
+function flushPetSettings() {
+  if (petSettingsWriteTimer) clearTimeout(petSettingsWriteTimer);
+  petSettingsWriteTimer = null;
+  if (!petSettingsCache || !app.isReady()) return;
+  try {
+    fs.writeFileSync(getPetSettingsPath(), JSON.stringify(petSettingsCache, null, 2), 'utf8');
+  } catch (err) {
+    console.log('[Pet] 保存设置失败:', err.message);
+  }
+}
+
+function schedulePetSettingsWrite() {
+  if (petSettingsWriteTimer) clearTimeout(petSettingsWriteTimer);
+  petSettingsWriteTimer = setTimeout(flushPetSettings, 250);
+}
+
+function clonePetSettings() {
+  return JSON.parse(JSON.stringify(loadPetSettings()));
+}
+
+function broadcastPetSettings() {
+  const settings = clonePetSettings();
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('pet-settings-changed', settings);
+  if (petWindow && !petWindow.isDestroyed()) petWindow.webContents.send('pet-settings', settings);
+}
+
+function updatePetSettings(patch, broadcast = true) {
+  const current = loadPetSettings();
+  const input = patch && typeof patch === 'object' ? patch : {};
+  const merged = Object.assign({}, current, input, {
+    names: Object.assign({}, current.names, input.names && typeof input.names === 'object' ? input.names : {})
+  });
+  petSettingsCache = normalizePetSettings(merged);
+  schedulePetSettingsWrite();
+  if (broadcast) broadcastPetSettings();
+  return clonePetSettings();
+}
+
+function getPetSurfaceWorkArea(anchor, petSize) {
+  const point = {
+    x: Math.round(anchor.x + (petSize.width / 2)),
+    y: Math.round(anchor.y + (petSize.height / 2))
+  };
+  return screen.getDisplayNearestPoint(point).workArea;
+}
+
+function resolvePetSurfaceLayout(mode) {
+  const settings = loadPetSettings();
+  const petSize = PetSurfaceLayout.getPetSize(settings.scale);
+  if (!petAnchor) {
+    const primaryWorkArea = screen.getPrimaryDisplay().workArea;
+    petAnchor = settings.position || {
+      x: primaryWorkArea.x + primaryWorkArea.width - petSize.width - 28,
+      y: primaryWorkArea.y + primaryWorkArea.height - petSize.height - 52
+    };
+  }
+  const workArea = getPetSurfaceWorkArea(petAnchor, petSize);
+  const geometry = PetSurfaceLayout.computePetSurfaceLayout({
+    mode: 'expanded',
+    anchor: petAnchor,
+    petSize,
+    workArea
+  });
+  petAnchor = { x: geometry.anchor.x, y: geometry.anchor.y };
+  return Object.freeze(Object.assign({}, geometry, {
+    mode: mode === 'expanded' ? 'expanded' : 'collapsed'
+  }));
+}
+
+function applyPetSurfaceMode(mode) {
+  petSurfaceMode = mode === 'expanded' ? 'expanded' : 'collapsed';
+  currentPetSurfaceLayout = resolvePetSurfaceLayout(petSurfaceMode);
+  if (petWindow && !petWindow.isDestroyed()) {
+    const currentBounds = petWindow.getBounds();
+    const nextBounds = currentPetSurfaceLayout.window;
+    if (currentBounds.x !== nextBounds.x || currentBounds.y !== nextBounds.y
+      || currentBounds.width !== nextBounds.width || currentBounds.height !== nextBounds.height) {
+      petWindow.setBounds(nextBounds, false);
+    }
+    petWindow.webContents.send('pet-surface-layout', currentPetSurfaceLayout);
+  }
+  return currentPetSurfaceLayout;
+}
+
+function setPetSurfaceInteractive(interactive) {
+  const nextInteractive = interactive === true;
+  if (!petWindow || petWindow.isDestroyed() || petSurfaceInteractive === nextInteractive) return;
+  petSurfaceInteractive = nextInteractive;
+  if (nextInteractive) petWindow.setIgnoreMouseEvents(false);
+  else petWindow.setIgnoreMouseEvents(true, { forward: true });
+}
+
+function movePetAnchor(targetX, targetY, persist) {
+  const requestedX = Math.round(Number(targetX));
+  const requestedY = Math.round(Number(targetY));
+  if (!Number.isFinite(requestedX) || !Number.isFinite(requestedY)) return null;
+  petAnchor = { x: requestedX, y: requestedY };
+  const layout = applyPetSurfaceMode(petSurfaceMode);
+  if (persist) updatePetSettings({ position: { x: layout.anchor.x, y: layout.anchor.y } }, false);
+  return layout;
+}
 
 // ===== asar 热更新状态 =====
 let _pendingAsarPath = null;
@@ -177,6 +367,41 @@ function netGet(url, token) {
     req.on('error', finishReject);
     req.end();
   });
+}
+
+async function translateWithBaidu(payload) {
+  const request = payload && typeof payload === 'object' ? payload : {};
+  const text = String(request.text || '').trim();
+  const allowedLanguages = new Set(['auto', 'zh', 'en', 'kor', 'jp', 'ru']);
+  const from = allowedLanguages.has(request.from) ? request.from : 'auto';
+  const to = allowedLanguages.has(request.to) && request.to !== 'auto' ? request.to : 'zh';
+  if (!text) throw new Error('翻译文本不能为空');
+  if (text.length > 5000) throw new Error('单次翻译文本不能超过 5000 个字符');
+  if (!BAIDU_TRANS_APP_ID || !BAIDU_TRANS_KEY) throw new Error('百度翻译凭据未配置');
+
+  const salt = Date.now().toString();
+  const sign = crypto
+    .createHash('md5')
+    .update(BAIDU_TRANS_APP_ID + text + salt + BAIDU_TRANS_KEY, 'utf8')
+    .digest('hex');
+  const url = appendQuery(BAIDU_TRANS_URL, {
+    q: text,
+    from,
+    to,
+    appid: BAIDU_TRANS_APP_ID,
+    salt,
+    sign
+  });
+  const response = await netGet(url);
+  if (!response || response.statusCode !== 200 || !response.data || typeof response.data !== 'object') {
+    throw new Error(`翻译服务响应异常 (${response && response.statusCode ? response.statusCode : 'unknown'})`);
+  }
+  if (response.data.error_code) {
+    throw new Error('翻译失败: ' + (response.data.error_msg || `错误码 ${response.data.error_code}`));
+  }
+  const result = (response.data.trans_result || []).map((item) => item && item.dst).filter(Boolean).join('\n');
+  if (!result) throw new Error('翻译结果为空');
+  return result;
 }
 
 // 下载文件到本地（优先用 curl.exe + 代理，失败则 PowerShell 备用）
@@ -285,10 +510,18 @@ function parseReleaseNotes(value) {
       }).join('\n')
     : String(value || '');
 
-  return raw
+  const publicStartMarker = '<!-- workbuddy:public-notes:start -->';
+  const publicEndMarker = '<!-- workbuddy:public-notes:end -->';
+  const publicStart = raw.indexOf(publicStartMarker);
+  const publicEnd = raw.indexOf(publicEndMarker, publicStart + publicStartMarker.length);
+  const visibleRaw = publicStart >= 0 && publicEnd > publicStart
+    ? raw.slice(publicStart + publicStartMarker.length, publicEnd)
+    : raw;
+
+  return visibleRaw
     .split(/\r?\n/)
     .map(line => line.trim())
-    .filter(line => line && !/^#{1,6}\s+/.test(line) && !/^[-=_]{3,}$/.test(line))
+    .filter(line => line && !/^#{1,6}\s+/.test(line) && !/^[-=_]{3,}$/.test(line) && !/^<!--.*-->$/.test(line))
     .map(line => line
       .replace(/^[-*+]\s+/, '')
       .replace(/^\d+[.)]\s+/, '')
@@ -675,12 +908,14 @@ function setupAutoUpdater() {
 
 function createPetWindow() {
   if (petWindow) return;
-  const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize;
+  petSurfaceMode = 'collapsed';
+  const initialLayout = resolvePetSurfaceLayout(petSurfaceMode);
+  currentPetSurfaceLayout = initialLayout;
   petWindow = new BrowserWindow({
-    width: 192,
-    height: 208,
-    x: sw - 220,
-    y: sh - 260,
+    width: initialLayout.window.width,
+    height: initialLayout.window.height,
+    x: initialLayout.window.x,
+    y: initialLayout.window.y,
     transparent: true,
     frame: false,
     alwaysOnTop: true,
@@ -689,17 +924,27 @@ function createPetWindow() {
     hasShadow: false,
     show: false,
     webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false
+      preload: path.join(__dirname, 'preload-pet.js'),
+      nodeIntegration: false,
+      contextIsolation: true
     }
   });
+  petSurfaceInteractive = null;
+  setPetSurfaceInteractive(false);
   petWindow.loadFile(path.join(__dirname, 'pet.html'));
   petWindow.webContents.once('did-finish-load', () => {
+    petWindow.webContents.send('pet-settings', clonePetSettings());
+    petWindow.webContents.send('pet-intent', petController.getSnapshot());
+    petWindow.webContents.send('pet-surface-layout', currentPetSurfaceLayout);
     if (petVisible) petWindow.showInactive();
   });
   // 关闭时仅隐藏（退出时真正关闭）
   petWindow.on('close', (e) => {
-    if (!willQuit) { e.preventDefault(); petWindow.hide(); }
+    if (!willQuit) { e.preventDefault(); setPetVisibility(false); }
+  });
+  petWindow.on('hide', () => {
+    setPetSurfaceInteractive(false);
+    if (!willQuit && petSurfaceMode !== 'collapsed') applyPetSurfaceMode('collapsed');
   });
   console.log('[Pet] 宠物窗口已创建');
 }
@@ -713,10 +958,18 @@ function createWindow() {
     frame: false, transparent: false, backgroundColor: '#292c3d',
     hasShadow: true, icon: path.join(__dirname, 'app-icon.ico'),
     show: false, roundedCorners: true, skipTaskbar: false,
-    webPreferences: { nodeIntegration: true, contextIsolation: false }
+    webPreferences: {
+      preload: path.join(__dirname, 'preload-main.js'),
+      nodeIntegration: false,
+      contextIsolation: true
+    }
   });
   mainWindow.loadFile(path.join(__dirname, 'weekly-tasks.html'));
   mainWindow.webContents.once('did-finish-load', () => setTimeout(() => mainWindow.show(), 80));
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//i.test(url)) shell.openExternal(url).catch(() => {});
+    return { action: 'deny' };
+  });
   mainWindow.on('close', (e) => { if (!willQuit) { e.preventDefault(); mainWindow.hide(); } });
 }
 
@@ -725,9 +978,7 @@ function createTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: '显示窗口', click: showWindow },
     { label: petVisible ? '隐藏宠物' : '显示宠物', click: () => {
-      if (petVisible) { if (petWindow) petWindow.hide(); petVisible = false; }
-      else { if (petWindow) petWindow.show(); else createPetWindow(); petVisible = true; }
-      createTray(); // 刷新菜单文字
+      setPetVisibility(!petVisible);
     } },
     { type: 'separator' },
     { label: '检查更新', click: async () => {
@@ -754,6 +1005,32 @@ function createTray() {
   ]));
   tray.setToolTip('周计划待办');
   tray.on('click', showWindow);
+}
+
+function broadcastPetVisibility() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('pet-visible-changed', petVisible);
+  }
+}
+
+function refreshTrayForPetVisibility() {
+  if (!tray || tray.isDestroyed()) return;
+  tray.destroy();
+  tray = null;
+  createTray();
+}
+
+function setPetVisibility(visible) {
+  petVisible = visible === true;
+  if (petVisible) {
+    if (petWindow && !petWindow.isDestroyed()) petWindow.showInactive();
+    else createPetWindow();
+  } else if (petWindow && !petWindow.isDestroyed()) {
+    petWindow.hide();
+  }
+  refreshTrayForPetVisibility();
+  broadcastPetVisibility();
+  return petVisible;
 }
 
 function showWindow() {
@@ -943,50 +1220,51 @@ ipcMain.on('window-minimize', () => { if (mainWindow) mainWindow.minimize(); });
 
 // 宠物 IPC
 ipcMain.on('pet-hide', () => {
-  if (petWindow) { petWindow.hide(); petVisible = false; }
+  setPetVisibility(false);
 });
 ipcMain.on('pet-show', () => {
-  if (petWindow) { petWindow.show(); petVisible = true; }
-  else { createPetWindow(); petVisible = true; }
+  setPetVisibility(true);
 });
 ipcMain.on('pet-toggle', () => {
-  if (petVisible) {
-    if (petWindow) petWindow.hide();
-    petVisible = false;
-  } else {
-    if (petWindow) petWindow.show();
-    else createPetWindow();
-    petVisible = true;
-  }
+  setPetVisibility(!petVisible);
 });
+ipcMain.on('pet-set-visible', (_event, visible) => setPetVisibility(visible === true));
 // 宠物拖拽：记录拖拽起点（同步返回窗口位置给渲染进程）
 ipcMain.on('pet-drag-start', (event) => {
   if (!petWindow || petWindow.isDestroyed()) { event.returnValue = [0, 0]; return; }
-  const [x, y] = petWindow.getPosition();
-  _petDragStartX = x;
-  _petDragStartY = y;
+  const anchor = currentPetSurfaceLayout ? currentPetSurfaceLayout.anchor : resolvePetSurfaceLayout(petSurfaceMode).anchor;
+  _petDragStartX = anchor.x;
+  _petDragStartY = anchor.y;
   // ★ 同步返回窗口位置，渲染进程 sendSync 立即拿到
-  event.returnValue = [x, y];
+  event.returnValue = [anchor.x, anchor.y];
 });
 // 宠物拖拽：绝对坐标定位（带屏幕边界约束）
 ipcMain.on('pet-move-absolute', (_event, targetX, targetY) => {
   if (!petWindow || petWindow.isDestroyed()) return;
-  const [w, h] = petWindow.getSize();
-  const { width: sw, height: sh } = screen.getPrimaryDisplay().workAreaSize;
-  // 边界约束：不让宠物完全移出屏幕
-  const clampedX = Math.max(-w + 40, Math.min(sw - 40, targetX));
-  const clampedY = Math.max(-h + 40, Math.min(sh - 10, targetY));
-  petWindow.setPosition(clampedX, clampedY);
+  movePetAnchor(targetX, targetY, true);
 });
 // 宠物缩放（调整窗口大小，保持中心点不变）—— 已废弃，改用 pet-resize-raw
 ipcMain.on('pet-resize', (_event, w, h) => {
   if (!petWindow || petWindow.isDestroyed()) return;
-  petWindow.setSize(w, h);
+  const width = Math.round(Number(w));
+  if (!Number.isFinite(width)) return;
+  updatePetSettings({ scale: width / PetSurfaceLayout.PET_BASE_WIDTH }, false);
+  applyPetSurfaceMode(petSurfaceMode);
 });
 // 宠物缩放（直接调整窗口大小，保持左上角对齐，不做位置偏移）
 ipcMain.on('pet-resize-raw', (_event, w, h) => {
   if (!petWindow || petWindow.isDestroyed()) return;
-  petWindow.setSize(w, h);
+  const width = Math.round(Number(w));
+  const height = Math.round(Number(h));
+  if (!Number.isFinite(width) || !Number.isFinite(height)) return;
+  if (width < 96 || width > 384 || height < 104 || height > 416) return;
+  const previousScale = loadPetSettings().scale;
+  const nextScale = Math.round((width / PetSurfaceLayout.PET_BASE_WIDTH) * 10) / 10;
+  updatePetSettings({ scale: nextScale }, false);
+  applyPetSurfaceMode(petSurfaceMode);
+  if (previousScale !== nextScale && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('pet-settings-changed', clonePetSettings());
+  }
 });
 // 宠物原生右键菜单（★ 不传坐标，直接在当前鼠标位置弹出）
 ipcMain.on('pet-show-context-menu', () => {
@@ -994,7 +1272,7 @@ ipcMain.on('pet-show-context-menu', () => {
   // ★ 彻底放弃坐标计算：右键时鼠标就在宠物上，popup() 默认在光标位置弹出
   const ctxMenu = Menu.buildFromTemplate([
     { label: '隐藏宠物', click: () => {
-      if (petWindow) { petWindow.hide(); petVisible = false; }
+      setPetVisibility(false);
     }},
     { type: 'separator' },
     { label: 'idle - 待机', click: () => sendPetState('idle') },
@@ -1007,7 +1285,8 @@ ipcMain.on('pet-show-context-menu', () => {
     { type: 'separator' },
     { label: '重置大小 (100%)', click: () => {
       if (petWindow && !petWindow.isDestroyed()) {
-        petWindow.setSize(192, 208);
+        updatePetSettings({ scale: 1 });
+        applyPetSurfaceMode(petSurfaceMode);
         petWindow.webContents.send('pet-reset-scale');
       }
     }}
@@ -1015,27 +1294,55 @@ ipcMain.on('pet-show-context-menu', () => {
   ctxMenu.popup(); // 不传坐标 → 在当前鼠标光标位置弹出（右键时光标就在宠物上）
 });
 // 向宠物窗口广播状态
-function sendPetState(state) {
-  if (petWindow && !petWindow.isDestroyed()) {
-    petWindow.webContents.send('pet-state', state);
-  }
+function sendPetState(state, options) {
+  return petController.requestState(state, Object.assign({ source: 'system' }, options || {}));
 }
+
+ipcMain.on('pet-state', (_event, state) => {
+  sendPetState(String(state || ''), { source: 'system' });
+});
+
+ipcMain.on('pet-domain-event', (_event, type, payload) => {
+  if (DOMAIN_EVENT_TYPES.indexOf(type) === -1) return;
+  petController.handleDomainEvent(type, payload);
+});
+
+ipcMain.on('pet-interaction', (_event, type) => {
+  petController.handleInteraction(String(type || ''));
+});
+ipcMain.on('pet-surface-mode', (event, mode) => {
+  if (!petWindow || petWindow.isDestroyed() || event.sender !== petWindow.webContents) return;
+  applyPetSurfaceMode(mode);
+});
+ipcMain.on('pet-surface-hit-test', (event, interactive) => {
+  if (!petWindow || petWindow.isDestroyed() || event.sender !== petWindow.webContents) return;
+  setPetSurfaceInteractive(interactive);
+});
 // 宠物缩放设置（从设置面板滑块，直接调整大小不做位置偏移）
 ipcMain.on('pet-set-scale', (_event, scale) => {
   if (!petWindow || petWindow.isDestroyed()) return;
-  const newW = Math.round(192 * scale);
-  const newH = Math.round(208 * scale);
-  petWindow.setSize(newW, newH);
-  petWindow.webContents.send('pet-apply-scale', scale);
+  const normalizedScale = Math.min(2, Math.max(0.5, Number(scale) || 1));
+  updatePetSettings({ scale: normalizedScale });
+  applyPetSurfaceMode(petSurfaceMode);
+  petWindow.webContents.send('pet-apply-scale', normalizedScale);
 });
 // 宠物重命名：从设置面板转发到宠物窗口
-ipcMain.on('pet-rename', (_event, newName) => {
+ipcMain.on('pet-rename', (_event, value) => {
+  const payload = value && typeof value === 'object' ? value : { newName: value };
+  const settings = loadPetSettings();
+  const petId = PetCatalog.has(payload.petId) ? payload.petId : settings.selectedPetId;
+  const newName = String(payload.newName || '').trim().replace(/\s+/g, ' ').slice(0, 8);
+  if (!newName) return;
+  updatePetSettings({ names: { [petId]: newName } });
   if (petWindow && !petWindow.isDestroyed()) {
-    petWindow.webContents.send('pet-rename', newName);
+    if (petId === loadPetSettings().selectedPetId) petWindow.webContents.send('pet-rename', newName);
   }
 });
 // 宠物切换：从设置面板转发到宠物窗口
 ipcMain.on('pet-switch', (_event, petId) => {
+  if (!PetCatalog.has(petId)) return;
+  if (loadPetSettings().selectedPetId === petId) return;
+  updatePetSettings({ selectedPetId: petId });
   if (petWindow && !petWindow.isDestroyed()) {
     petWindow.webContents.send('pet-switch', petId);
   }
@@ -1055,6 +1362,47 @@ ipcMain.on('pause-hotkeys', () => { globalShortcut.unregisterAll(); console.log(
 ipcMain.on('resume-hotkeys', () => { registerGlobalShortcuts(); console.log('[Tray] 全局快捷键已恢复'); });
 
 ipcMain.handle('get-app-version', () => app.getVersion());
+
+ipcMain.handle('pet-get-settings', () => clonePetSettings());
+
+ipcMain.handle('pet-get-visible', () => petVisible);
+
+ipcMain.handle('pet-update-settings', (_event, patch) => updatePetSettings(patch));
+
+ipcMain.handle('file-save-text', async (_event, payload) => {
+  const request = payload && typeof payload === 'object' ? payload : {};
+  const text = String(request.text || '');
+  if (text.length > 10 * 1024 * 1024) throw new Error('文件内容超过 10 MB 限制');
+  const result = await dialog.showSaveDialog({
+    title: '另存为',
+    defaultPath: String(request.defaultPath || '未命名.txt'),
+    filters: [
+      { name: '文本文件', extensions: ['txt'] },
+      { name: '所有文件', extensions: ['*'] }
+    ]
+  });
+  if (result.canceled || !result.filePath) return { canceled: true };
+  await fs.promises.writeFile(result.filePath, text, 'utf8');
+  return { canceled: false, filePath: result.filePath };
+});
+
+ipcMain.handle('file-open-text', async () => {
+  const result = await dialog.showOpenDialog({
+    title: '打开文本文件',
+    filters: [
+      { name: '文本文件', extensions: ['txt', 'md', 'log'] },
+      { name: '所有文件', extensions: ['*'] }
+    ],
+    properties: ['openFile']
+  });
+  if (result.canceled || !result.filePaths.length) return { canceled: true };
+  const filePath = result.filePaths[0];
+  const stat = await fs.promises.stat(filePath);
+  if (stat.size > 10 * 1024 * 1024) throw new Error('文件超过 10 MB 限制');
+  return { canceled: false, filePath, text: await fs.promises.readFile(filePath, 'utf8') };
+});
+
+ipcMain.handle('translate-baidu', (_event, payload) => translateWithBaidu(payload));
 
 // asar 热更新 IPC
 // 仅检查版本（快速，不下载）
@@ -1105,15 +1453,10 @@ ipcMain.handle('quit-and-install', () => {
 });
 
 // ===== 宠物精灵图按需下载 =====
-const PET_SPRITE_MAP = {
-  'doraemon':   'pet-doraemon.webp',
-  'jinx':       'pet-jinx.webp',
-  'kabi':       'pet-kabi.webp',
-  'raze':       'pet-raze.webp',
-  'pikachu':    'pet-pikachu.webp',
-  'seraphine':  'pet-seraphine.webp',
-  'teemo':      'pet-teemo.webp'
-};
+const PET_SPRITE_MAP = Object.freeze(PetCatalog.PETS.reduce((result, pet) => {
+  if (pet.id !== 'codenono') result[pet.id] = pet.sprite;
+  return result;
+}, {}));
 
 function getPetSpriteCacheDir() {
   const dir = path.join(app.getPath('userData'), 'pet-sprites');
@@ -1222,5 +1565,5 @@ app.whenReady().then(() => {
 });
 app.on('window-all-closed', () => {});
 app.on('activate', () => { if (mainWindow) showWindow(); else createWindow(); });
-app.on('before-quit', () => { willQuit = true; });
+app.on('before-quit', () => { willQuit = true; flushPetSettings(); });
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {} });

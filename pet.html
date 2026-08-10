@@ -10,6 +10,13 @@
     overflow: hidden;
     background: transparent;
     user-select: none;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+
+  #pet-surface {
+    position: relative;
+    width: 100%;
+    height: 100%;
   }
 
   #pet {
@@ -45,15 +52,181 @@
   }
   #pet:hover #pet-tooltip { opacity: 1; } /* hover 显示 */
 
+  #pet-actions {
+    position: absolute;
+    width: 42px;
+    height: 42px;
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.82);
+    transition: opacity 140ms ease, transform 140ms ease, visibility 0s linear 140ms;
+    pointer-events: none;
+  }
+
+  body[data-surface-mode="expanded"] #pet-actions {
+    opacity: 1;
+    visibility: visible;
+    transform: scale(1);
+    transition-delay: 0s;
+    pointer-events: auto;
+  }
+
+  .pet-action-button {
+    width: 42px;
+    height: 42px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 50%;
+    background: rgba(30, 32, 38, 0.94);
+    color: #f4f5f7;
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    outline: none;
+  }
+
+  .pet-action-button:hover,
+  .pet-action-button:focus-visible,
+  body[data-info-open="true"] .pet-action-button {
+    background: #f0b64d;
+    border-color: #ffd37f;
+    color: #202126;
+  }
+
+  .pet-action-icon {
+    font: 700 20px/1 Georgia, serif;
+    margin-top: -1px;
+  }
+
+  #pet-info-panel {
+    position: absolute;
+    width: 204px;
+    height: 140px;
+    padding: 12px 12px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    background: rgba(27, 29, 34, 0.97);
+    color: #f5f5f4;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 150ms ease, transform 150ms ease, visibility 0s linear 150ms;
+  }
+
+  body[data-panel-side="right"] #pet-info-panel { transform: translateX(-6px); }
+  body[data-panel-side="left"] #pet-info-panel { transform: translateX(6px); }
+
+  body[data-info-open="true"] #pet-info-panel {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(0);
+    transition-delay: 0s;
+    pointer-events: auto;
+  }
+
+  .pet-info-header {
+    height: 26px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+  }
+
+  .pet-info-title {
+    font-size: 13px;
+    font-weight: 650;
+    color: #ffffff;
+  }
+
+  .pet-info-close {
+    width: 24px;
+    height: 24px;
+    margin: -5px -5px 0 0;
+    border: 0;
+    background: transparent;
+    color: #a9abb2;
+    font-size: 20px;
+    line-height: 24px;
+    cursor: pointer;
+  }
+
+  .pet-info-close:hover,
+  .pet-info-close:focus-visible { color: #ffffff; outline: none; }
+
+  .pet-info-list {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    align-items: center;
+    row-gap: 7px;
+    padding-top: 9px;
+    font-size: 12px;
+  }
+
+  .pet-info-label { color: #9b9da5; }
+  .pet-info-value {
+    min-width: 0;
+    color: #f4f4f3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pet-status-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .pet-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #e8b24c;
+    box-shadow: 0 0 0 3px rgba(232, 178, 76, 0.13);
+  }
+
+  .pet-status-dot[data-status="working"] {
+    background: #62c78a;
+    box-shadow: 0 0 0 3px rgba(98, 199, 138, 0.13);
+  }
+
 </style>
 </head>
-<body>
-<div id="pet">
-  <span id="pet-tooltip">CodeNoNo</span>
+<body data-surface-mode="collapsed" data-panel-side="right" data-info-open="false">
+<div id="pet-surface">
+  <div id="pet">
+    <span id="pet-tooltip">CodeNoNo</span>
+  </div>
+  <div id="pet-actions" aria-hidden="true">
+    <button id="pet-info-action" class="pet-action-button" type="button" title="宠物信息" aria-label="宠物信息" aria-expanded="false">
+      <span class="pet-action-icon" aria-hidden="true">i</span>
+    </button>
+  </div>
+  <aside id="pet-info-panel" aria-label="宠物信息" aria-hidden="true">
+    <div class="pet-info-header">
+      <div class="pet-info-title">宠物信息</div>
+      <button id="pet-info-close" class="pet-info-close" type="button" title="关闭" aria-label="关闭">&times;</button>
+    </div>
+    <div class="pet-info-list">
+      <div class="pet-info-label">名字</div>
+      <div id="pet-info-name" class="pet-info-value">CodeNoNo</div>
+      <div class="pet-info-label">年龄</div>
+      <div id="pet-info-age" class="pet-info-value">1 天</div>
+      <div class="pet-info-label">状态</div>
+      <div class="pet-info-value pet-status-value">
+        <span id="pet-info-status-dot" class="pet-status-dot" data-status="slacking"></span>
+        <span id="pet-info-status">摸鱼中</span>
+      </div>
+    </div>
+  </aside>
 </div>
 
+<script src="pet-catalog.js"></script>
+<script src="pet-state-machine.js"></script>
 <script>
-const { ipcRenderer } = require('electron');
+const ipcRenderer = window.workbuddy.ipc;
+const PetCatalog = window.WorkBuddyPetCatalog;
 
 // ====== 将本地绝对路径转为 file:/// URL（file:// 上下文下 CSS url() 必须用完整协议前缀） ======
 function toFileUrl(p) {
@@ -64,16 +237,10 @@ function toFileUrl(p) {
 }
 
 // ====== 宠物注册表（所有宠物共享同一套精灵图布局） ======
-const PET_REGISTRY = {
-  'codenono':   { name: 'CodeNoNo',    sprite: 'spritesheet.webp',  needsDownload: false },
-  'doraemon':   { name: 'Doraemon',    sprite: 'pet-doraemon.webp',  needsDownload: false },
-  'jinx':       { name: 'Jinx',        sprite: 'pet-jinx.webp',      needsDownload: false },
-  'kabi':       { name: '卡比兽',       sprite: 'pet-kabi.webp',      needsDownload: false },
-  'raze':       { name: 'Raze Mini',   sprite: 'pet-raze.webp',      needsDownload: false },
-  'pikachu':    { name: 'Pikachu',     sprite: 'pet-pikachu.webp',    needsDownload: false },
-  'seraphine':  { name: '萨勒芬妮',     sprite: 'pet-seraphine.webp', needsDownload: false },
-  'teemo':      { name: 'Bee Teemo',   sprite: 'pet-teemo.webp',      needsDownload: false },
-};
+const PET_REGISTRY = Object.freeze(PetCatalog.PETS.reduce(function indexPets(result, pet) {
+  result[pet.id] = pet;
+  return result;
+}, {}));
 
 // 当前宠物ID
 let currentPetId = 'codenono';
@@ -116,6 +283,102 @@ let currentFrame = 0;
 let animTimer = null;
 let petEl = document.getElementById('pet');
 let petDisplayName = 'CodeNoNo'; // 可被重命名 IPC 覆盖
+const petSurfaceEl = document.getElementById('pet-surface');
+const petActionsEl = document.getElementById('pet-actions');
+const petInfoActionEl = document.getElementById('pet-info-action');
+const petInfoPanelEl = document.getElementById('pet-info-panel');
+const petInfoCloseEl = document.getElementById('pet-info-close');
+let latestPetSettings = null;
+let infoPanelOpen = false;
+let surfaceCollapseTimer = null;
+let lastSurfaceInteractive = null;
+let lastPointerClientX = -1;
+let lastPointerClientY = -1;
+
+function renderPetProfile() {
+  const settings = latestPetSettings || {};
+  const pet = PET_REGISTRY[currentPetId] || PET_REGISTRY.codenono;
+  const name = settings.names && settings.names[currentPetId]
+    ? settings.names[currentPetId]
+    : (pet ? pet.name : petDisplayName);
+  const activity = PetCatalog.getActivityStatus(settings.activityStatus);
+  document.getElementById('pet-info-name').textContent = name || petDisplayName;
+  document.getElementById('pet-info-age').textContent = PetCatalog.getCompanionDays(settings.companionStartedAt) + ' 天';
+  document.getElementById('pet-info-status').textContent = activity.label;
+  document.getElementById('pet-info-status-dot').dataset.status = activity.id;
+}
+
+function requestSurfaceMode(mode) {
+  if (surfaceCollapseTimer) {
+    clearTimeout(surfaceCollapseTimer);
+    surfaceCollapseTimer = null;
+  }
+  ipcRenderer.send('pet-surface-mode', mode);
+}
+
+function updateSurfaceHitTestAt(clientX, clientY) {
+  lastPointerClientX = Number(clientX);
+  lastPointerClientY = Number(clientY);
+  const target = document.elementFromPoint(lastPointerClientX, lastPointerClientY);
+  const interactiveTarget = target && target.closest
+    ? target.closest('#pet, #pet-actions, #pet-info-panel')
+    : null;
+  const interactive = isDragging || !!interactiveTarget;
+  if (interactive === lastSurfaceInteractive) return;
+  lastSurfaceInteractive = interactive;
+  ipcRenderer.send('pet-surface-hit-test', interactive);
+}
+
+function refreshSurfaceHitTest() {
+  if (lastPointerClientX < 0 || lastPointerClientY < 0) return;
+  updateSurfaceHitTestAt(lastPointerClientX, lastPointerClientY);
+}
+
+function setInfoPanelOpen(open) {
+  infoPanelOpen = open === true;
+  document.body.dataset.infoOpen = infoPanelOpen ? 'true' : 'false';
+  petInfoActionEl.setAttribute('aria-expanded', infoPanelOpen ? 'true' : 'false');
+  petInfoPanelEl.setAttribute('aria-hidden', infoPanelOpen ? 'false' : 'true');
+  if (infoPanelOpen) {
+    requestSurfaceMode('expanded');
+    renderPetProfile();
+  }
+  refreshSurfaceHitTest();
+}
+
+function isPointerOnPetSurfaceControl() {
+  return petEl.matches(':hover') || petInfoActionEl.matches(':hover')
+    || (infoPanelOpen && petInfoPanelEl.matches(':hover'));
+}
+
+function scheduleSurfaceCollapse() {
+  if (surfaceCollapseTimer) clearTimeout(surfaceCollapseTimer);
+  surfaceCollapseTimer = setTimeout(function collapsePetSurfaceWhenIdle() {
+    surfaceCollapseTimer = null;
+    if (infoPanelOpen || isDragging || isPointerOnPetSurfaceControl()) return;
+    requestSurfaceMode('collapsed');
+  }, 220);
+}
+
+function applySurfaceLayout(layout) {
+  if (!layout || !layout.pet || !layout.window) return;
+  document.body.dataset.surfaceMode = layout.mode;
+  document.body.dataset.panelSide = layout.side || 'right';
+  petEl.style.left = Math.round(layout.pet.x) + 'px';
+  petEl.style.top = Math.round(layout.pet.y) + 'px';
+  if (layout.action) {
+    petActionsEl.style.left = Math.round(layout.action.x) + 'px';
+    petActionsEl.style.top = Math.round(layout.action.y) + 'px';
+    petActionsEl.setAttribute('aria-hidden', 'false');
+  } else {
+    petActionsEl.setAttribute('aria-hidden', 'true');
+  }
+  if (layout.panel) {
+    petInfoPanelEl.style.left = Math.round(layout.panel.x) + 'px';
+    petInfoPanelEl.style.top = Math.round(layout.panel.y) + 'px';
+  }
+  if (layout.mode === 'collapsed' && infoPanelOpen) setInfoPanelOpen(false);
+}
 
 // ====== 缩放状态 ======
 let petScale = 1.0;
@@ -140,10 +403,12 @@ async function switchPet(petId) {
     petEl.style.backgroundImage = `url('${pet.sprite}')`;
   }
 
-  // 读取用户自定义名称（localStorage 中保存的）
-  var savedName = localStorage.getItem('pet_name_' + petId);
-  petDisplayName = savedName || pet.name;
+  // 名称和选择状态统一由主进程保存。
+  var settings = await ipcRenderer.invoke('pet-get-settings').catch(function() { return null; });
+  petDisplayName = settings && settings.names && settings.names[petId] ? settings.names[petId] : pet.name;
   document.getElementById('pet-tooltip').textContent = petDisplayName;
+  if (settings) latestPetSettings = settings;
+  renderPetProfile();
   // 重新应用缩放（刷新背景图大小）
   applyScale();
 }
@@ -201,12 +466,6 @@ function startAnimation(state) {
     currentFrame = (currentFrame + 1) % cfg.frames;
     setFrame(state, currentFrame);
   }, 1000 / FPS);
-
-  // ★ 闲置计时器自动管理：进入 idle 且不在随机动作中 → 启动计时；否则清除
-  clearTimeout(idleTimer);
-  if (state === 'idle' && !isRandomAction) {
-    idleTimer = setTimeout(onIdleTimeout, IDLE_TIMEOUT);
-  }
 }
 
 function stopAnimation() {
@@ -216,12 +475,23 @@ function stopAnimation() {
   }
 }
 
-// 切换状态（来自 IPC）
-ipcRenderer.on('pet-state', (_event, state) => {
-  if (SPRITE_ROWS.some(r => r.state === state)) {
-    startAnimation(state);  // startAnimation 内部已自动管理闲置计时器
+const petStateMachine = new window.WorkBuddyPetStateMachine.PetStateMachine({
+  allowedStates: PetCatalog.ANIMATION_STATES,
+  idleTimeoutMs: 600000,
+  idleActionDurationMs: 30000,
+  onStateChange: function renderPetState(state) {
+    startAnimation(state);
     updateTooltip(state);
   }
+});
+
+// 主进程统一下发带来源、优先级和持续时间的动作意图。
+ipcRenderer.on('pet-intent', (_event, intent) => {
+  petStateMachine.applyIntent(intent);
+});
+
+ipcRenderer.on('pet-surface-layout', (_event, layout) => {
+  applySurfaceLayout(layout);
 });
 
 // 重置缩放（来自主进程）
@@ -241,6 +511,10 @@ ipcRenderer.on('pet-rename', (_event, newName) => {
   document.getElementById('pet-tooltip').textContent = newName;
   // 同时更新状态名映射的默认名
   petDisplayName = newName;
+  if (latestPetSettings) {
+    latestPetSettings.names = Object.assign({}, latestPetSettings.names, { [currentPetId]: newName });
+  }
+  renderPetProfile();
 });
 
 // ★ 宠物切换（来自主进程）
@@ -289,6 +563,7 @@ document.addEventListener('mouseup', () => {
   if (isDragging) {
     isDragging = false;
     petEl.classList.remove('dragging');
+    refreshSurfaceHitTest();
   }
 });
 
@@ -314,116 +589,77 @@ petEl.addEventListener('contextmenu', (e) => {
   ipcRenderer.send('pet-show-context-menu');
 });
 
-// ====== 定时随机动作 ======
-const IDLE_TIMEOUT = 600000; // 10分钟无交互触发随机动作
-
-// 可用的随机动作组合（每个组合是动作名数组，按顺序播放）
-const RANDOM_ACTION_SETS = [
-  ['waving'],
-  ['jumping'],
-  ['waving', 'jumping'],
-  ['jumping', 'waving'],
-  ['running-right'],
-  ['running-left'],
-  ['running-right', 'waving'],
-  ['running-left', 'jumping'],
-  ['waving', 'jumping', 'waving'],
-  ['jumping', 'waving', 'jumping'],
-  ['review'],
-  ['waiting', 'waving'],
-];
-
-// 每个动作的播放时长（毫秒），30秒一个动作，重复播放多轮
-function getActionDuration(state) {
-  return 30000; // 每个动作播放30秒
-}
-
-let idleTimer = null;       // 闲置计时器
-let isRandomAction = false; // 是否正在播放随机动作
-
-function resetIdleTimer() {
-  clearTimeout(idleTimer);
-  if (currentState === 'idle' && !isRandomAction) {
-    idleTimer = setTimeout(onIdleTimeout, IDLE_TIMEOUT);
-  }
-}
-
-function onIdleTimeout() {
-  idleTimer = null;
-  if (currentState !== 'idle' || isRandomAction) return;
-  const actions = RANDOM_ACTION_SETS[Math.floor(Math.random() * RANDOM_ACTION_SETS.length)];
-  playRandomActionSequence(actions, 0);
-}
-
-// 按顺序播放动作组合
-function playRandomActionSequence(actions, index) {
-  if (index >= actions.length) {
-    isRandomAction = false;
-    startAnimation('idle');
-    updateTooltip('idle');
-    return;
-  }
-  isRandomAction = true;
-  clearTimeout(idleTimer);
-  const action = actions[index];
-  startAnimation(action);
-  updateTooltip(action);
-  const duration = getActionDuration(action);
-  setTimeout(() => {
-    playRandomActionSequence(actions, index + 1);
-  }, duration);
-}
-
-// 交互时重置闲置计时
-petEl.addEventListener('mousedown', () => resetIdleTimer());
-petEl.addEventListener('wheel', () => resetIdleTimer());
-petEl.addEventListener('dblclick', () => resetIdleTimer());
-
-// 双击切换 idle/waving
+// 任意用户交互都会取消尚未完成的闲置动作。
+petEl.addEventListener('mousedown', () => petStateMachine.notifyInteraction());
+petEl.addEventListener('wheel', () => petStateMachine.notifyInteraction());
 petEl.addEventListener('dblclick', () => {
-  if (currentState === 'idle') startAnimation('waving');
-  else startAnimation('idle');
-  updateTooltip(currentState);
+  petStateMachine.notifyInteraction();
+  ipcRenderer.send('pet-interaction', 'double-click');
+});
+
+petEl.addEventListener('mouseenter', () => requestSurfaceMode('expanded'));
+petEl.addEventListener('mouseleave', scheduleSurfaceCollapse);
+petInfoActionEl.addEventListener('mouseenter', () => requestSurfaceMode('expanded'));
+petInfoActionEl.addEventListener('mouseleave', scheduleSurfaceCollapse);
+petInfoPanelEl.addEventListener('mouseenter', () => requestSurfaceMode('expanded'));
+petInfoPanelEl.addEventListener('mouseleave', scheduleSurfaceCollapse);
+petSurfaceEl.addEventListener('mouseleave', scheduleSurfaceCollapse);
+document.addEventListener('mousemove', (event) => {
+  updateSurfaceHitTestAt(event.clientX, event.clientY);
+}, true);
+document.addEventListener('mouseleave', () => {
+  lastSurfaceInteractive = false;
+  ipcRenderer.send('pet-surface-hit-test', false);
+});
+document.addEventListener('visibilitychange', () => {
+  lastSurfaceInteractive = null;
+  if (document.hidden) ipcRenderer.send('pet-surface-hit-test', false);
+});
+
+petInfoActionEl.addEventListener('click', (event) => {
+  event.stopPropagation();
+  setInfoPanelOpen(!infoPanelOpen);
+  if (!infoPanelOpen) scheduleSurfaceCollapse();
+});
+
+petInfoCloseEl.addEventListener('click', (event) => {
+  event.stopPropagation();
+  setInfoPanelOpen(false);
+  scheduleSurfaceCollapse();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && infoPanelOpen) {
+    setInfoPanelOpen(false);
+    scheduleSurfaceCollapse();
+  }
 });
 
 // ====== 启动初始化 ======
-// 从 localStorage 读取用户选择的宠物
+async function applyPetSettings(settings) {
+  if (!settings || typeof settings !== 'object') return;
+  latestPetSettings = settings;
+  petScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Number(settings.scale) || 1));
+  const nextPetId = PET_REGISTRY[settings.selectedPetId] ? settings.selectedPetId : 'codenono';
+  await switchPet(nextPetId);
+  petDisplayName = settings.names && settings.names[nextPetId]
+    ? settings.names[nextPetId]
+    : PET_REGISTRY[nextPetId].name;
+  updateTooltip(currentState);
+  renderPetProfile();
+}
+
+ipcRenderer.on('pet-settings', (_event, settings) => {
+  applyPetSettings(settings).catch(function() {});
+});
+
 (async function initPet() {
-  var savedPetId = localStorage.getItem('pet_id');
-  if (savedPetId && PET_REGISTRY[savedPetId]) {
-    currentPetId = savedPetId;
-    var pet = PET_REGISTRY[savedPetId];
-    if (pet.needsDownload) {
-      // 非默认宠物：先获取精灵图路径
-      const spritePath = await ipcRenderer.invoke('get-pet-sprite-path', savedPetId);
-      if (spritePath) {
-        petEl.style.backgroundImage = `url('${toFileUrl(spritePath)}')`;
-      } else {
-        // 下载失败，回退到默认宠物
-        petEl.style.backgroundImage = "url('spritesheet.webp')";
-        currentPetId = 'codenono';
-      }
-    } else {
-      petEl.style.backgroundImage = `url('${pet.sprite}')`;
-    }
-    var savedName = localStorage.getItem('pet_name_' + currentPetId);
-    if (savedName) {
-      petDisplayName = savedName;
-    } else {
-      petDisplayName = PET_REGISTRY[currentPetId].name;
-    }
-    document.getElementById('pet-tooltip').textContent = petDisplayName;
-  } else {
-    // 默认 CodeNoNo
-    petEl.style.backgroundImage = "url('spritesheet.webp')";
-  }
+  const settings = await ipcRenderer.invoke('pet-get-settings').catch(function() { return null; });
+  if (settings) await applyPetSettings(settings);
+  else await switchPet('codenono');
 })();
 
-// 启动默认动画
-startAnimation('waving');
-setTimeout(() => {
-  startAnimation('idle'); // startAnimation 内部自动启动闲置计时器
-}, 2000);
+setInterval(renderPetProfile, 60000);
 </script>
 </body>
 </html>

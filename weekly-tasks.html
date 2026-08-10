@@ -197,6 +197,15 @@ body.light-theme .notebook-item-action-btn:hover { background: rgba(0,0,0,0.05);
       cursor: text;
     }
     .pet-hint { font-size: 10px; color: var(--text-secondary, #94a3b8); opacity: 0.6; margin-top: 2px; }
+    .pet-visibility-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+    .pet-visibility-label { font-size: 12px; color: var(--body-text-color, #e2e8f0); }
+    .pet-visibility-toggle { position: relative; width: 34px; height: 20px; flex: 0 0 34px; cursor: pointer; }
+    .pet-visibility-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .pet-visibility-track { position: absolute; inset: 0; border-radius: 10px; background: rgba(148,163,184,0.28); border: 1px solid rgba(255,255,255,0.12); transition: background 150ms ease, border-color 150ms ease; }
+    .pet-visibility-track::after { content: ''; position: absolute; width: 14px; height: 14px; left: 2px; top: 2px; border-radius: 50%; background: #f8fafc; box-shadow: 0 1px 3px rgba(0,0,0,0.28); transition: transform 150ms ease; }
+    .pet-visibility-toggle input:checked + .pet-visibility-track { background: var(--accent-color, #6366f1); border-color: var(--accent-color, #6366f1); }
+    .pet-visibility-toggle input:checked + .pet-visibility-track::after { transform: translateX(14px); }
+    .pet-visibility-toggle input:focus-visible + .pet-visibility-track { outline: 2px solid var(--accent-color, #6366f1); outline-offset: 2px; }
 
     /* ===== Hotkey Settings in Settings Panel ===== */
     .hotkey-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); }
@@ -1117,6 +1126,13 @@ body.light-theme .status-btn.done { color: #059669; }
   </div>
   <div class="hotkey-section">
     <div class="settings-label">桌面宠物 <span class="pet-hint">双击重命名</span></div>
+    <div class="pet-visibility-row">
+      <span class="pet-visibility-label">显示宠物</span>
+      <label class="pet-visibility-toggle" title="显示宠物">
+        <input type="checkbox" id="petVisibilityToggle" checked aria-label="显示宠物" onchange="onPetVisibilityChange(this.checked)">
+        <span class="pet-visibility-track" aria-hidden="true"></span>
+      </label>
+    </div>
     <div class="pet-grid" id="petGrid"></div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
       <span style="font-size:11px;color:var(--text-secondary,#94a3b8);">宠物大小</span>
@@ -1301,8 +1317,9 @@ body.light-theme .status-btn.done { color: #059669; }
 <div class="app-footer">周计划待办 v2.0 | Electron 桌面应用</div>
 
 
+<script src="pet-catalog.js"></script>
 <script type="text/javascript">
-const { ipcRenderer } = require('electron');
+const ipcRenderer = window.workbuddy.ipc;
 
 // ============================================================
 //  macOS Style Dialog Functions
@@ -1354,7 +1371,11 @@ function showMacConfirm(message, title) {
 // ============================================================
 //  Electron IPC
 // ============================================================
-const ipc = require('electron').ipcRenderer;
+const ipc = ipcRenderer;
+
+function emitPetDomainEvent(type, payload) {
+  try { ipc.send('pet-domain-event', type, payload || {}); } catch (_) {}
+}
 
 function windowMinimize() { ipc.send('window-minimize'); }
 function windowMaximize() { ipc.send('window-maximize'); }
@@ -1586,6 +1607,7 @@ function toggleSettings() {
   const panel = document.getElementById('settingsPanel');
   panel.classList.toggle('show');
   if (panel.classList.contains('show')) {
+    refreshPetVisibility();
     ipc.invoke('get-app-version').then(function(v) {
       document.getElementById('versionDisplay').textContent = 'v' + v;
     }).catch(function() {});
@@ -2682,16 +2704,7 @@ function buildThemeOptions() {
   });
 }
 // ===== 宠物设置 =====
-const PET_LIST = [
-  { id: 'codenono',  name: 'CodeNoNo',  sprite: 'spritesheet.webp',  needsDownload: false },
-  { id: 'doraemon',  name: 'Doraemon',  sprite: 'pet-doraemon.webp',  needsDownload: false },
-  { id: 'jinx',      name: 'Jinx',      sprite: 'pet-jinx.webp',      needsDownload: false },
-  { id: 'kabi',      name: '卡比兽',    sprite: 'pet-kabi.webp',      needsDownload: false },
-  { id: 'raze',      name: 'Raze Mini', sprite: 'pet-raze.webp',      needsDownload: false },
-  { id: 'pikachu',   name: 'Pikachu',   sprite: 'pet-pikachu.webp',   needsDownload: false },
-  { id: 'seraphine', name: '萨勒芬妮',  sprite: 'pet-seraphine.webp', needsDownload: false },
-  { id: 'teemo',     name: 'Bee Teemo', sprite: 'pet-teemo.webp',     needsDownload: false },
-];
+const PET_LIST = window.WorkBuddyPetCatalog.list();
 let currentPetId = localStorage.getItem('pet_id') || 'codenono';
 
 // 加载用户自定义名称
@@ -2721,7 +2734,6 @@ function buildPetOptions() {
       e.stopPropagation();
       var label = btn.querySelector('.pet-label');
       if (!label || label.contentEditable === 'true') return;
-      selectPet(pet.id);
       label.contentEditable = 'true';
       label.style.overflow = 'visible';
       label.style.whiteSpace = 'nowrap';
@@ -2793,10 +2805,8 @@ function finishRename(label, petId) {
   if (newName && pet && newName !== pet.name) {
     pet.name = newName;
     localStorage.setItem('pet_name_' + petId, newName);
-    // 通知宠物窗口更新显示名称
-    if (petId === currentPetId) {
-      try { ipcRenderer.send('pet-rename', newName); } catch(e) {}
-    }
+    // 主进程保存所有宠物名称，并在当前宠物需要时同步到宠物窗口。
+    try { ipcRenderer.send('pet-rename', { petId: petId, newName: newName }); } catch(e) {}
   }
   label.contentEditable = 'false';
   label.style.overflow = '';
@@ -2854,8 +2864,85 @@ function onPetScaleChange(val) {
   try { ipc.send('pet-set-scale', scale); } catch(e) {}
 }
 
-// 初始化宠物设置
+function applyPetVisibilityToUI(visible) {
+  var toggle = document.getElementById('petVisibilityToggle');
+  if (toggle) toggle.checked = visible === true;
+}
+
+function refreshPetVisibility() {
+  return ipc.invoke('pet-get-visible').then(function(visible) {
+    applyPetVisibilityToUI(visible);
+    return visible;
+  }).catch(function() { return false; });
+}
+
+function onPetVisibilityChange(visible) {
+  applyPetVisibilityToUI(visible);
+  try { ipc.send('pet-set-visible', visible === true); } catch (_) {}
+}
+
+function applyPetSettingsToUI(settings) {
+  if (!settings || typeof settings !== 'object') return;
+  if (window.WorkBuddyPetCatalog.has(settings.selectedPetId)) currentPetId = settings.selectedPetId;
+  localStorage.setItem('pet_id', currentPetId);
+  PET_LIST.forEach(function(pet) {
+    var defaultPet = window.WorkBuddyPetCatalog.get(pet.id);
+    pet.name = settings.names && settings.names[pet.id]
+      ? settings.names[pet.id]
+      : defaultPet.name;
+    if (settings.names && settings.names[pet.id]) localStorage.setItem('pet_name_' + pet.id, pet.name);
+  });
+  var scalePercent = Math.round((Number(settings.scale) || 1) * 100);
+  var slider = document.getElementById('petScaleSlider');
+  var label = document.getElementById('petScaleLabel');
+  if (slider) slider.value = String(scalePercent);
+  if (label) label.textContent = scalePercent + '%';
+  var grid = document.getElementById('petGrid');
+  var buttons = grid ? grid.querySelectorAll('.pet-icon-btn') : [];
+  if (!grid || buttons.length !== PET_LIST.length) {
+    buildPetOptions();
+  } else {
+    PET_LIST.forEach(function(pet) {
+      var button = grid.querySelector('.pet-icon-btn[data-pet-id="' + pet.id + '"]');
+      if (!button) return;
+      button.classList.toggle('active', pet.id === currentPetId);
+      var petLabel = button.querySelector('.pet-label');
+      if (petLabel && petLabel.contentEditable !== 'true') petLabel.textContent = pet.name;
+    });
+  }
+}
+
+async function initializePetSettings() {
+  try {
+    var settings = await ipc.invoke('pet-get-settings');
+    if (!settings.migratedFromLocalStorage) {
+      var migratedNames = {};
+      PET_LIST.forEach(function(pet) {
+        var savedName = localStorage.getItem('pet_name_' + pet.id);
+        if (savedName) migratedNames[pet.id] = savedName;
+      });
+      settings = await ipc.invoke('pet-update-settings', {
+        selectedPetId: window.WorkBuddyPetCatalog.has(currentPetId) ? currentPetId : 'codenono',
+        names: migratedNames,
+        migratedFromLocalStorage: true
+      });
+    }
+    applyPetSettingsToUI(settings);
+  } catch (_) {}
+}
+
+ipc.on('pet-settings-changed', function(_event, settings) {
+  applyPetSettingsToUI(settings);
+});
+
+ipc.on('pet-visible-changed', function(_event, visible) {
+  applyPetVisibilityToUI(visible);
+});
+
+// 先绘制本地缓存，再异步切换到主进程的唯一设置源。
 buildPetOptions();
+initializePetSettings();
+refreshPetVisibility();
 
 // ============================================================
 function sortTasks(arr) {
@@ -3092,6 +3179,7 @@ async function addTask(e) {
     if (autoDate) newTask.taskDate = autoDate;
     ts.push(newTask);
     saveWeekTasks(ts);
+    emitPetDomainEvent('task.created', { taskId: newTask.id });
     input.value = '';
     input.style.height = '42px';
     input.classList.remove('multi-line');
@@ -3111,6 +3199,7 @@ function changeStatus(id, ns) {
   const ts = getWeekTasks();
   const task = ts.find(t => t.id === id);
   if (task) {
+    const previousStatus = task.status;
     task.status = ns;
     task.updatedAt = Date.now();
     // Cascade status to all subitems
@@ -3122,6 +3211,9 @@ function changeStatus(id, ns) {
       });
     }
     saveWeekTasks(ts);
+    if (previousStatus !== ns) {
+      emitPetDomainEvent('task.status.changed', { taskId: id, status: ns, previousStatus: previousStatus });
+    }
     render();
   }
 }
@@ -3277,7 +3369,9 @@ function onCalOutsideClick(e) {
 
 async function deleteTask(id) {
   if (!await showMacConfirm('确定删除此任务？')) return;
-  saveWeekTasks(getWeekTasks().filter(t => t.id !== id));
+  const tasks = getWeekTasks();
+  saveWeekTasks(tasks.filter(t => t.id !== id));
+  if (tasks.some(t => t.id === id)) emitPetDomainEvent('task.deleted', { taskId: id });
   render();
 }
 
@@ -3378,6 +3472,7 @@ function changeSubStatus(taskId, subIdx, newStatus) {
   const ts = getWeekTasks();
   const t = ts.find(task => task.id === taskId);
   if (t && t.subItems && t.subItems[subIdx]) {
+    const previousStatus = typeof t.subItems[subIdx] === 'object' ? t.subItems[subIdx].status : 'pending';
     // Convert to object format if string
     if (typeof t.subItems[subIdx] === 'string') {
       t.subItems[subIdx] = { text: t.subItems[subIdx], status: newStatus };
@@ -3395,6 +3490,14 @@ function changeSubStatus(taskId, subIdx, newStatus) {
 
     t.updatedAt = Date.now();
     saveWeekTasks(ts);
+    if (previousStatus !== newStatus) {
+      emitPetDomainEvent('subtask.status.changed', {
+        taskId: taskId,
+        subtaskIndex: subIdx,
+        status: newStatus,
+        previousStatus: previousStatus
+      });
+    }
     render();
   }
 }
@@ -3591,6 +3694,7 @@ async function smartImportFromInput(rawText) {
   const existing = getWeekTasks();
   existing.push(...parsed);
   saveWeekTasks(existing);
+  emitPetDomainEvent('task.imported', { count: parsed.length });
   const taskInput = document.getElementById('taskInput');
   taskInput.value = '';
   taskInput.style.height = '42px';
@@ -4290,34 +4394,41 @@ function updateFtButtonStates() {
 }
 
 // ---- 导入导出功能（contentEditable适配）----
-function notepadSaveAs() {
+var _notepadFileDialogPending = false;
+
+async function notepadSaveAs() {
   var editor = document.getElementById('notepadEditor');
   var text = getPlainText(editor);  // 导出纯文本
   if (!text) { showMacAlert('没有可保存的内容','提示'); return; }
-  if (typeof require !== 'undefined') {
-    try {
-      const { dialog } = require('@electron/remote') || {};
-      const fs = require('fs');
-      if (dialog) {
-        dialog.showSaveDialog({title:'另存为',defaultPath:'未命名.txt',filters:[{name:'文本文件',extensions:['txt']},{name:'所有文件',extensions:['*']}]}).then(function(r){if(!r.canceled&&r.filePath){fs.writeFileSync(r.filePath,text,'utf-8');showMacAlert('文件已保存:\n'+r.filePath,'保存成功');}}).catch(()=>_npFallback(text));
-      } else { _npFallback(text); }
-    } catch(e) { _npFallback(text); }
-  } else { _npFallback(text); }
+  if (_notepadFileDialogPending) return;
+  _notepadFileDialogPending = true;
+  try {
+    var result = await ipc.invoke('file-save-text', { text: text, defaultPath: '未命名.txt' });
+    if (result && !result.canceled && result.filePath) {
+      showMacAlert('文件已保存:\n' + result.filePath, '保存成功');
+    }
+  } catch (_) {
+    _npFallback(text);
+  } finally {
+    _notepadFileDialogPending = false;
+  }
   function _npFallback(t){var b=new Blob([t],{type:'text/plain;charset=utf-8'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='未命名.txt';a.click();setTimeout(function(){URL.revokeObjectURL(u)},100);showMacAlert('文件下载中...','导出');}
 }
 
-function notepadOpenFile() {
-  if (typeof require !== 'undefined') {
-    try {
-      const { dialog } = require('@electron/remote') || {};
-      const fs = require('fs');
-      if (dialog) {
-        dialog.showOpenDialog({title:'打开文本文件',filters:[{name:'文本文件',extensions:['txt','md','log']},{name:'所有文件',extensions:['*']}],properties:['openFile']}).then(function(r){
-          if(!r.canceled&&r.filePaths.length>0){var t=fs.readFileSync(r.filePaths[0],'utf-8');setPlainText(document.getElementById('notepadEditor'),t);saveNotepad();showMacAlert('已打开: '+r.filePaths[0],'打开成功');}
-        }).catch(function(e){showMacAlert('打开失败: '+e.message,'错误');});
-      } else { _npOpenFallback(); }
-    } catch(e) { _npOpenFallback(); }
-  } else { _npOpenFallback(); }
+async function notepadOpenFile() {
+  if (_notepadFileDialogPending) return;
+  _notepadFileDialogPending = true;
+  try {
+    var result = await ipc.invoke('file-open-text');
+    if (!result || result.canceled) return;
+    setPlainText(document.getElementById('notepadEditor'), result.text || '');
+    saveNotepad();
+    showMacAlert('已打开: ' + result.filePath, '打开成功');
+  } catch (e) {
+    showMacAlert('打开失败: ' + (e.message || e), '错误');
+  } finally {
+    _notepadFileDialogPending = false;
+  }
   function _npOpenFallback(){
     var i=document.createElement('input'); i.type='file'; i.accept='.txt,.md,.log,*';
     i.onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){setPlainText(document.getElementById('notepadEditor'),ev.target.result);saveNotepad();};r.readAsText(f);};
@@ -5159,18 +5270,6 @@ function _onTextCtxMouseDown(e) {
 // ============================================================
 //  百度翻译（选中文本右键翻译）
 // ============================================================
-var BAIDU_TRANS = {
-  appid: '20260514002613257',
-  key: 'm_0SQrumzy0kOnlLiQpV',
-  url: 'https://fanyi-api.baidu.com/api/trans/vip/translate'
-};
-
-// MD5 实现（百度签名需要）
-function md5(str) {
-  var crypto = require('crypto');
-  return crypto.createHash('md5').update(str, 'utf8').digest('hex');
-}
-
 // 检测文本主要语言（返回百度翻译语种代码）
 function detectTextLang(text) {
   var hasKana     = /[\u3040-\u30ff\u31f0-\u31ff]/.test(text);
@@ -5301,33 +5400,8 @@ async function translateText(text, targetLang) {
 
 // 调用百度翻译 API
 function callBaiduTranslate(text, from, to) {
-  return new Promise(function(resolve, reject) {
-    var salt = Date.now().toString();
-    var signStr = BAIDU_TRANS.appid + text + salt + BAIDU_TRANS.key;
-    var sign = md5(signStr);
-    var https = require('https');
-    var query = 'q=' + encodeURIComponent(text) + '&from=' + from + '&to=' + to + '&appid=' + BAIDU_TRANS.appid + '&salt=' + salt + '&sign=' + sign;
-    var urlStr = BAIDU_TRANS.url + '?' + query;
-
-    https.get(urlStr, function(res) {
-      var data = '';
-      res.on('data', function(chunk) { data += chunk; });
-      res.on('end', function() {
-        try {
-          var json = JSON.parse(data);
-          if (json.error_code) {
-            reject('翻译失败: ' + (json.error_msg || '错误码 ' + json.error_code));
-          } else {
-            var result = (json.trans_result || []).map(function(r) { return r.dst; }).join('\n');
-            resolve(result);
-          }
-        } catch(e) {
-          reject('翻译结果解析失败');
-        }
-      });
-    }).on('error', function(err) {
-      reject('网络请求失败: ' + err.message);
-    });
+  return ipc.invoke('translate-baidu', { text: text, from: from, to: to }).catch(function(err) {
+    throw '网络请求失败: ' + ((err && err.message) || err);
   });
 }
 
