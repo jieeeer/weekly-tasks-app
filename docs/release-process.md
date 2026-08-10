@@ -44,4 +44,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-github-relea
 - 主源码与打包工作区未同步；
 - 公告解析和生成测试失败。
 
-客户端仍兼容历史版本的普通 Release 正文。新流程生成的正文带有不可见边界标记，客户端只解析边界内的公开公告。
+发布正文保持普通 Markdown 列表格式，以兼容尚未支持公告边界标记的旧客户端。结构化清单与发布脚本已经保证正文只包含公开公告，不依赖客户端过滤内部内容。

@@ -98,10 +98,8 @@ function renderPublicNotes(manifest) {
   validateManifest(manifest);
   const lines = manifest.publicNotes.map(entry => `- ${entry.text}`);
   return [
-    publicStartMarker,
     '## 更新内容',
     ...lines,
-    publicEndMarker,
     ''
   ].join('\n');
 }

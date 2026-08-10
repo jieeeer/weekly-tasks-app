@@ -1,7 +1,5 @@
 const assert = require('assert');
 const {
-  publicStartMarker,
-  publicEndMarker,
   validateManifest,
   renderPublicNotes
 } = require('./release-notes');
@@ -19,8 +17,7 @@ const validManifest = {
 
 assert.strictEqual(validateManifest(validManifest), validManifest);
 const rendered = renderPublicNotes(validManifest);
-assert(rendered.includes(publicStartMarker));
-assert(rendered.includes(publicEndMarker));
+assert(!rendered.includes('<!--'), 'release body must remain readable by legacy clients');
 assert(rendered.includes('Added a pet information panel'));
 assert(!rendered.includes('Refactored the renderer bridge'));
 
