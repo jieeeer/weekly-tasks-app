@@ -106,6 +106,7 @@ class PetController {
 
   handleInteraction(type) {
     if (type === 'double-click') return this.requestState('waving', { source: 'user', durationMs: 2000 });
+    if (type === 'feed') return this.requestState('jumping', { source: 'user', durationMs: 2000 });
     return null;
   }
 

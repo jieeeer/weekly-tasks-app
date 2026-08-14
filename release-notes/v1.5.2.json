@@ -1,0 +1,39 @@
+{
+  "version": "1.5.2",
+  "publicNotes": [
+    {
+      "type": "feature",
+      "text": "新增每 30 分钟可开启的宠物宝箱，可随机获得五种初级食物"
+    },
+    {
+      "type": "feature",
+      "text": "新增共享食物背包和宠物独立好感度，最高可提升至 10 级"
+    },
+    {
+      "type": "improvement",
+      "text": "宠物功能气泡改为圆弧排布，避免遮挡宠物动作"
+    },
+    {
+      "type": "improvement",
+      "text": "喂食成功后宠物会跳跃回应"
+    }
+  ],
+  "internalChanges": [
+    {
+      "type": "architecture",
+      "text": "宠物设置数据升级至版本 3 并增加进度持久化字段"
+    },
+    {
+      "type": "architecture",
+      "text": "新增独立宠物养成数值模块与受控交互接口"
+    },
+    {
+      "type": "test",
+      "text": "新增宝箱、好感度、圆弧布局和喂食动作自动化验证"
+    },
+    {
+      "type": "build",
+      "text": "同步新增运行模块至热更新镜像和归档校验清单"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const PetCatalog = require('../pet-catalog');
+const PetProgression = require('../pet-progression');
 const { PetController, PRIORITY } = require('../pet-controller');
 const { PetStateMachine } = require('../pet-state-machine');
 const PetSurfaceLayout = require('../pet-surface-layout');
@@ -13,6 +14,8 @@ assert.strictEqual(PetCatalog.getActivityStatus('working').label, '工作中');
 assert.strictEqual(PetCatalog.getActivityStatus('missing').label, '摸鱼中');
 assert.strictEqual(PetCatalog.getCompanionDays('2026-08-08T00:00:00.000Z', '2026-08-08T23:59:59.000Z'), 1);
 assert.strictEqual(PetCatalog.getCompanionDays('2026-08-08T00:00:00.000Z', '2026-08-10T00:00:00.000Z'), 3);
+assert.strictEqual(PetProgression.MAX_LEVEL, 10);
+assert.strictEqual(PetProgression.MAX_AFFECTION, 900);
 
 const dispatched = [];
 const activityStatuses = [];
@@ -27,6 +30,10 @@ controller.handleDomainEvent('subtask.status.changed', { taskId: 'a', subtaskInd
 assert.strictEqual(dispatched[1].state, 'waving');
 controller.handleInteraction('double-click');
 assert.strictEqual(dispatched[2].priority, PRIORITY.user);
+controller.handleInteraction('feed');
+assert.strictEqual(dispatched[3].state, 'jumping');
+assert.strictEqual(dispatched[3].priority, PRIORITY.user);
+assert.strictEqual(dispatched[3].durationMs, 2000);
 assert.strictEqual(controller.handleDomainEvent('unknown', {}), null);
 controller.handleDomainEvent('focus.started', {});
 controller.handleDomainEvent('focus.stopped', {});
@@ -45,8 +52,27 @@ assert.strictEqual(PetSurfaceLayout.PET_ACTION_SIDE, 'left');
 assert.strictEqual(fixedLeftLayout.side, 'left');
 assert.strictEqual(fixedLeftLayout.window.x + fixedLeftLayout.pet.x, fixedLeftLayout.anchor.x);
 assert.strictEqual(fixedLeftLayout.window.y + fixedLeftLayout.pet.y, fixedLeftLayout.anchor.y);
-assert(fixedLeftLayout.action && fixedLeftLayout.panel);
-assert.strictEqual(fixedLeftLayout.pet.x - (fixedLeftLayout.action.x + fixedLeftLayout.action.size), -24);
+assert(fixedLeftLayout.actions && fixedLeftLayout.panel);
+assert.strictEqual(
+  fixedLeftLayout.pet.x - (fixedLeftLayout.actions.info.x + fixedLeftLayout.actions.info.size),
+  PetSurfaceLayout.BUBBLE_PET_GAP
+);
+assert.strictEqual(
+  fixedLeftLayout.pet.x - (fixedLeftLayout.actions.chest.x + fixedLeftLayout.actions.chest.size),
+  PetSurfaceLayout.BUBBLE_PET_GAP
+);
+assert(fixedLeftLayout.actions.info.y < fixedLeftLayout.pet.y + (fixedLeftLayout.pet.height / 2));
+assert(fixedLeftLayout.actions.chest.y > fixedLeftLayout.pet.y + (fixedLeftLayout.pet.height / 2));
+const petCenter = {
+  x: fixedLeftLayout.pet.x + (fixedLeftLayout.pet.width / 2),
+  y: fixedLeftLayout.pet.y + (fixedLeftLayout.pet.height / 2)
+};
+const actionRadius = (action) => Math.hypot(
+  action.x + (action.size / 2) - petCenter.x,
+  action.y + (action.size / 2) - petCenter.y
+);
+assert(Math.abs(actionRadius(fixedLeftLayout.actions.info) - actionRadius(fixedLeftLayout.actions.chest)) <= 1);
+assert.strictEqual(fixedLeftLayout.actions.info.x - (fixedLeftLayout.panel.x + fixedLeftLayout.panel.width), 8);
 
 const leftLayout = PetSurfaceLayout.computePetSurfaceLayout({
   mode: 'expanded',
@@ -56,7 +82,10 @@ const leftLayout = PetSurfaceLayout.computePetSurfaceLayout({
 });
 assert.strictEqual(leftLayout.side, 'left');
 assert.strictEqual(leftLayout.window.x + leftLayout.pet.x, leftLayout.anchor.x);
-assert.strictEqual(leftLayout.pet.x - (leftLayout.action.x + leftLayout.action.size), -24);
+assert.strictEqual(
+  leftLayout.pet.x - (leftLayout.actions.info.x + leftLayout.actions.info.size),
+  PetSurfaceLayout.BUBBLE_PET_GAP
+);
 
 const collapsedLayout = PetSurfaceLayout.computePetSurfaceLayout({
   mode: 'collapsed',
@@ -66,6 +95,7 @@ const collapsedLayout = PetSurfaceLayout.computePetSurfaceLayout({
 });
 assert.strictEqual(collapsedLayout.window.width, PetSurfaceLayout.PET_BASE_WIDTH);
 assert.strictEqual(collapsedLayout.action, null);
+assert.strictEqual(collapsedLayout.actions, null);
 
 function createFakeTimers() {
   let nextId = 0;
@@ -131,6 +161,9 @@ assert.match(mainSource, /ipcMain\.on\('pet-set-visible'/);
 assert.match(mainSource, /ipcMain\.on\('pet-surface-hit-test'/);
 assert.match(mainSource, /setIgnoreMouseEvents\(true, \{ forward: true \}\)/);
 assert.match(mainSource, /companionStartedAt/);
+assert.match(mainSource, /version:\s*3/);
+assert.match(mainSource, /ipcMain\.handle\('pet-open-chest'/);
+assert.match(mainSource, /ipcMain\.handle\('pet-feed-food'/);
 assert.match(weeklySource, /emitPetDomainEvent\('task\.status\.changed'/);
 assert.match(weeklySource, /petLabel\.contentEditable !== 'true'/);
 assert.match(weeklySource, /id="petVisibilityToggle"/);
@@ -147,9 +180,12 @@ assert.match(petPreloadSource, /pet-surface-layout/);
 assert.match(petPreloadSource, /pet-surface-hit-test/);
 assert.match(petSource, /id="pet-info-action"/);
 assert.match(petSource, /id="pet-info-panel"/);
+assert.match(petSource, /id="pet-chest-action"/);
+assert.match(petSource, /id="pet-chest-panel"/);
+assert.match(petSource, /id="pet-info-affection"/);
 assert.match(petSource, /PetCatalog\.getCompanionDays/);
 for (const runtimeFile of [
-  'preload-main.js', 'preload-pet.js', 'pet-catalog.js', 'pet-controller.js', 'pet-state-machine.js',
+  'preload-main.js', 'preload-pet.js', 'pet-catalog.js', 'pet-progression.js', 'pet-controller.js', 'pet-state-machine.js',
   'pet-surface-layout.js'
 ]) {
   assert(packageConfig.build.files.includes(runtimeFile), `build.files must include ${runtimeFile}`);

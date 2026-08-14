@@ -5,6 +5,7 @@ const { exec, spawn } = require('child_process');
 const os = require('os');
 const crypto = require('crypto');
 const PetCatalog = require('./pet-catalog');
+const PetProgression = require('./pet-progression');
 const { PetController, DOMAIN_EVENT_TYPES } = require('./pet-controller');
 const PetSurfaceLayout = require('./pet-surface-layout');
 
@@ -100,13 +101,16 @@ const petController = new PetController((intent) => {
 
 function getDefaultPetSettings() {
   return {
-    version: 2,
+    version: 3,
     selectedPetId: 'codenono',
     names: {},
     scale: 1,
     position: null,
     companionStartedAt: new Date().toISOString(),
     activityStatus: 'slacking',
+    affectionByPet: PetProgression.normalizeAffectionByPet({}, PetCatalog.PETS.map((pet) => pet.id)),
+    foodInventory: PetProgression.normalizeFoodInventory({}),
+    chestNextAvailableAt: null,
     migratedFromLocalStorage: false
   };
 }
@@ -133,13 +137,19 @@ function normalizePetSettings(value) {
     ? new Date(rawCompanionStartedAt).toISOString()
     : defaults.companionStartedAt;
   return {
-    version: 2,
+    version: 3,
     selectedPetId,
     names,
     scale,
     position,
     companionStartedAt,
     activityStatus: PetCatalog.normalizeActivityStatus(source.activityStatus),
+    affectionByPet: PetProgression.normalizeAffectionByPet(
+      source.affectionByPet,
+      PetCatalog.PETS.map((pet) => pet.id)
+    ),
+    foodInventory: PetProgression.normalizeFoodInventory(source.foodInventory),
+    chestNextAvailableAt: PetProgression.normalizeNextAvailableAt(source.chestNextAvailableAt),
     migratedFromLocalStorage: source.migratedFromLocalStorage === true
   };
 }
@@ -193,7 +203,17 @@ function updatePetSettings(patch, broadcast = true) {
   const current = loadPetSettings();
   const input = patch && typeof patch === 'object' ? patch : {};
   const merged = Object.assign({}, current, input, {
-    names: Object.assign({}, current.names, input.names && typeof input.names === 'object' ? input.names : {})
+    names: Object.assign({}, current.names, input.names && typeof input.names === 'object' ? input.names : {}),
+    affectionByPet: Object.assign(
+      {},
+      current.affectionByPet,
+      input.affectionByPet && typeof input.affectionByPet === 'object' ? input.affectionByPet : {}
+    ),
+    foodInventory: Object.assign(
+      {},
+      current.foodInventory,
+      input.foodInventory && typeof input.foodInventory === 'object' ? input.foodInventory : {}
+    )
   });
   petSettingsCache = normalizePetSettings(merged);
   schedulePetSettingsWrite();
@@ -1364,6 +1384,38 @@ ipcMain.on('resume-hotkeys', () => { registerGlobalShortcuts(); console.log('[Tr
 ipcMain.handle('get-app-version', () => app.getVersion());
 
 ipcMain.handle('pet-get-settings', () => clonePetSettings());
+
+ipcMain.handle('pet-open-chest', (event) => {
+  if (!petWindow || petWindow.isDestroyed() || event.sender !== petWindow.webContents) {
+    return { ok: false, reason: 'unauthorized' };
+  }
+  const result = PetProgression.openChest(loadPetSettings(), { now: Date.now() });
+  if (!result.ok) {
+    return Object.assign({}, result, { settings: clonePetSettings() });
+  }
+  const settings = updatePetSettings({
+    foodInventory: result.foodInventory,
+    chestNextAvailableAt: result.chestNextAvailableAt
+  });
+  return Object.assign({}, result, { settings });
+});
+
+ipcMain.handle('pet-feed-food', (event, foodId) => {
+  if (!petWindow || petWindow.isDestroyed() || event.sender !== petWindow.webContents) {
+    return { ok: false, reason: 'unauthorized' };
+  }
+  const current = loadPetSettings();
+  const result = PetProgression.feedFood(current, current.selectedPetId, foodId);
+  if (!result.ok) {
+    return Object.assign({}, result, { settings: clonePetSettings() });
+  }
+  const settings = updatePetSettings({
+    foodInventory: result.foodInventory,
+    affectionByPet: result.affectionByPet
+  });
+  petController.handleInteraction('feed');
+  return Object.assign({}, result, { settings });
+});
 
 ipcMain.handle('pet-get-visible', () => petVisible);
 

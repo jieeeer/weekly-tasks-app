@@ -1,12 +1,14 @@
 const PET_BASE_WIDTH = 192;
 const PET_BASE_HEIGHT = 208;
-const INFO_PANEL_WIDTH = 204;
-const INFO_PANEL_HEIGHT = 140;
+const PANEL_WIDTH = 244;
+const INFO_PANEL_HEIGHT = 174;
+const CHEST_PANEL_HEIGHT = 332;
 const INFO_BUBBLE_SIZE = 42;
-const INFO_SIDE_GAP = 0;
-const INFO_BUBBLE_OVERLAP = 24;
-const EXPANDED_EXTRA_WIDTH = INFO_PANEL_WIDTH + INFO_SIDE_GAP;
-const EXPANDED_MIN_HEIGHT = 204;
+const PANEL_ACTION_GAP = 8;
+const BUBBLE_PET_GAP = 14;
+const ACTION_ARC_ANGLE = 145;
+const EXPANDED_EXTRA_WIDTH = PANEL_WIDTH + PANEL_ACTION_GAP + INFO_BUBBLE_SIZE + BUBBLE_PET_GAP;
+const EXPANDED_MIN_HEIGHT = CHEST_PANEL_HEIGHT + 12;
 const PET_ACTION_SIDE = 'left';
 
 function clamp(value, minimum, maximum) {
@@ -68,6 +70,7 @@ function computePetSurfaceLayout(options) {
       window: Object.freeze({ x: anchor.x, y: anchor.y, width: petSize.width, height: petSize.height }),
       pet: Object.freeze({ x: 0, y: 0, width: petSize.width, height: petSize.height }),
       action: null,
+      actions: null,
       panel: null
     });
   }
@@ -83,16 +86,42 @@ function computePetSurfaceLayout(options) {
   const windowX = side === 'right' ? anchor.x : anchor.x - EXPANDED_EXTRA_WIDTH;
   const petX = side === 'right' ? 0 : EXPANDED_EXTRA_WIDTH;
   const petY = anchor.y - windowY;
-  const groupHeight = INFO_BUBBLE_SIZE + 8 + INFO_PANEL_HEIGHT;
-  const groupY = clamp(
-    Math.round(petY + ((petSize.height - groupHeight) / 2)),
+  const panelX = side === 'right' ? petSize.width + PANEL_ACTION_GAP + INFO_BUBBLE_SIZE + BUBBLE_PET_GAP : 0;
+  const bubbleRadiusX = (petSize.width / 2) + (INFO_BUBBLE_SIZE / 2) + BUBBLE_PET_GAP;
+  const angleRadians = (ACTION_ARC_ANGLE * Math.PI) / 180;
+  const bubbleRadius = bubbleRadiusX / Math.abs(Math.cos(angleRadians));
+  const petCenterX = petX + (petSize.width / 2);
+  const petCenterY = petY + (petSize.height / 2);
+  function actionAt(angle) {
+    const radians = (angle * Math.PI) / 180;
+    return Object.freeze({
+      x: Math.round(petCenterX + (Math.cos(radians) * bubbleRadius) - (INFO_BUBBLE_SIZE / 2)),
+      y: Math.round(petCenterY + (Math.sin(radians) * bubbleRadius) - (INFO_BUBBLE_SIZE / 2)),
+      size: INFO_BUBBLE_SIZE,
+      angle,
+      radius: Math.round(bubbleRadius)
+    });
+  }
+  const actions = Object.freeze({
+    info: actionAt(-ACTION_ARC_ANGLE),
+    chest: actionAt(ACTION_ARC_ANGLE)
+  });
+  const infoPanelY = clamp(
+    Math.round(petCenterY - (INFO_PANEL_HEIGHT / 2)),
     6,
-    Math.max(6, surfaceHeight - groupHeight - 6)
+    Math.max(6, surfaceHeight - INFO_PANEL_HEIGHT - 6)
   );
-  const panelX = side === 'right' ? petSize.width + INFO_SIDE_GAP : 0;
-  const actionX = side === 'right'
-    ? petSize.width - INFO_BUBBLE_OVERLAP
-    : EXPANDED_EXTRA_WIDTH - INFO_BUBBLE_SIZE + INFO_BUBBLE_OVERLAP;
+  const chestPanelY = clamp(
+    Math.round(petY + (petSize.height / 2) - (CHEST_PANEL_HEIGHT / 2)),
+    6,
+    Math.max(6, surfaceHeight - CHEST_PANEL_HEIGHT - 6)
+  );
+  const infoPanel = Object.freeze({
+    x: panelX,
+    y: infoPanelY,
+    width: PANEL_WIDTH,
+    height: INFO_PANEL_HEIGHT
+  });
 
   return Object.freeze({
     mode,
@@ -100,12 +129,15 @@ function computePetSurfaceLayout(options) {
     anchor: Object.freeze(anchor),
     window: Object.freeze({ x: windowX, y: windowY, width: surfaceWidth, height: surfaceHeight }),
     pet: Object.freeze({ x: petX, y: petY, width: petSize.width, height: petSize.height }),
-    action: Object.freeze({ x: actionX, y: groupY, size: INFO_BUBBLE_SIZE }),
-    panel: Object.freeze({
+    action: actions.info,
+    actions,
+    panel: infoPanel,
+    infoPanel,
+    chestPanel: Object.freeze({
       x: panelX,
-      y: groupY + INFO_BUBBLE_SIZE + 8,
-      width: INFO_PANEL_WIDTH,
-      height: INFO_PANEL_HEIGHT
+      y: chestPanelY,
+      width: PANEL_WIDTH,
+      height: CHEST_PANEL_HEIGHT
     })
   });
 }
@@ -113,8 +145,11 @@ function computePetSurfaceLayout(options) {
 module.exports = {
   PET_BASE_WIDTH,
   PET_BASE_HEIGHT,
-  INFO_PANEL_WIDTH,
+  PANEL_WIDTH,
   INFO_PANEL_HEIGHT,
+  CHEST_PANEL_HEIGHT,
+  BUBBLE_PET_GAP,
+  ACTION_ARC_ANGLE,
   EXPANDED_EXTRA_WIDTH,
   PET_ACTION_SIDE,
   normalizeScale,

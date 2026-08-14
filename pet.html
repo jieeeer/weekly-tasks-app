@@ -54,24 +54,21 @@
 
   #pet-actions {
     position: absolute;
-    width: 42px;
-    height: 42px;
+    inset: 0;
     opacity: 0;
     visibility: hidden;
-    transform: scale(0.82);
-    transition: opacity 140ms ease, transform 140ms ease, visibility 0s linear 140ms;
+    transition: opacity 140ms ease, visibility 0s linear 140ms;
     pointer-events: none;
   }
 
   body[data-surface-mode="expanded"] #pet-actions {
     opacity: 1;
     visibility: visible;
-    transform: scale(1);
     transition-delay: 0s;
-    pointer-events: auto;
   }
 
   .pet-action-button {
+    position: absolute;
     width: 42px;
     height: 42px;
     border: 1px solid rgba(255, 255, 255, 0.28);
@@ -83,25 +80,32 @@
     display: grid;
     place-items: center;
     outline: none;
+    transform: scale(0.82);
+    transition: transform 140ms ease;
+    pointer-events: none;
+  }
+
+  body[data-surface-mode="expanded"] .pet-action-button {
+    transform: scale(1);
+    pointer-events: auto;
   }
 
   .pet-action-button:hover,
   .pet-action-button:focus-visible,
-  body[data-info-open="true"] .pet-action-button {
+  body[data-active-panel="info"] #pet-info-action,
+  body[data-active-panel="chest"] #pet-chest-action {
     background: #f0b64d;
     border-color: #ffd37f;
     color: #202126;
   }
 
   .pet-action-icon {
-    font: 700 20px/1 Georgia, serif;
-    margin-top: -1px;
+    font: 700 19px/1 "Segoe UI Symbol", "Segoe UI Emoji", sans-serif;
   }
 
-  #pet-info-panel {
+  #pet-info-panel,
+  #pet-chest-panel {
     position: absolute;
-    width: 204px;
-    height: 140px;
     padding: 12px 12px 10px;
     border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 8px;
@@ -114,10 +118,21 @@
     transition: opacity 150ms ease, transform 150ms ease, visibility 0s linear 150ms;
   }
 
-  body[data-panel-side="right"] #pet-info-panel { transform: translateX(-6px); }
-  body[data-panel-side="left"] #pet-info-panel { transform: translateX(6px); }
+  #pet-info-panel {
+    width: 244px;
+    height: 174px;
+  }
 
-  body[data-info-open="true"] #pet-info-panel {
+  #pet-chest-panel {
+    width: 244px;
+    height: 332px;
+  }
+
+  body[data-panel-side="right"] :is(#pet-info-panel, #pet-chest-panel) { transform: translateX(-6px); }
+  body[data-panel-side="left"] :is(#pet-info-panel, #pet-chest-panel) { transform: translateX(6px); }
+
+  body[data-active-panel="info"] #pet-info-panel,
+  body[data-active-panel="chest"] #pet-chest-panel {
     opacity: 1;
     visibility: visible;
     transform: translateX(0);
@@ -191,9 +206,97 @@
     box-shadow: 0 0 0 3px rgba(98, 199, 138, 0.13);
   }
 
+  .pet-affection-value {
+    color: #ffd37f;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pet-chest-summary {
+    height: 62px;
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) 58px;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+  }
+
+  .pet-chest-art {
+    font-size: 32px;
+    line-height: 1;
+    text-align: center;
+  }
+
+  .pet-chest-timer {
+    color: #f5f5f4;
+    font-size: 13px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pet-chest-caption {
+    margin-top: 2px;
+    color: #8f929a;
+    font-size: 10px;
+  }
+
+  .pet-chest-open,
+  .pet-feed-button {
+    border: 1px solid rgba(255, 211, 127, 0.55);
+    border-radius: 5px;
+    background: #f0b64d;
+    color: #202126;
+    font-family: inherit;
+    font-weight: 650;
+    cursor: pointer;
+  }
+
+  .pet-chest-open {
+    height: 30px;
+    font-size: 12px;
+  }
+
+  .pet-chest-open:disabled,
+  .pet-feed-button:disabled {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: #44474f;
+    color: #92949a;
+    cursor: default;
+  }
+
+  .pet-chest-result {
+    height: 28px;
+    display: flex;
+    align-items: center;
+    color: #ffd37f;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pet-inventory {
+    display: grid;
+  }
+
+  .pet-food-row {
+    min-height: 39px;
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) 34px 44px;
+    align-items: center;
+    gap: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .pet-food-row:first-child { border-top: 0; }
+  .pet-food-icon { font-size: 21px; text-align: center; }
+  .pet-food-name { min-width: 0; color: #f1f1f0; font-size: 11px; }
+  .pet-food-effect { display: block; color: #8f929a; font-size: 9px; }
+  .pet-food-count { color: #c8c9cd; font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+  .pet-feed-button { width: 44px; height: 25px; font-size: 11px; }
+
 </style>
 </head>
-<body data-surface-mode="collapsed" data-panel-side="right" data-info-open="false">
+<body data-surface-mode="collapsed" data-panel-side="left" data-info-open="false" data-chest-open="false" data-active-panel="none">
 <div id="pet-surface">
   <div id="pet">
     <span id="pet-tooltip">CodeNoNo</span>
@@ -201,6 +304,9 @@
   <div id="pet-actions" aria-hidden="true">
     <button id="pet-info-action" class="pet-action-button" type="button" title="宠物信息" aria-label="宠物信息" aria-expanded="false">
       <span class="pet-action-icon" aria-hidden="true">i</span>
+    </button>
+    <button id="pet-chest-action" class="pet-action-button" type="button" title="宝箱" aria-label="宝箱" aria-expanded="false">
+      <span class="pet-action-icon" aria-hidden="true">🎁</span>
     </button>
   </div>
   <aside id="pet-info-panel" aria-label="宠物信息" aria-hidden="true">
@@ -218,15 +324,35 @@
         <span id="pet-info-status-dot" class="pet-status-dot" data-status="slacking"></span>
         <span id="pet-info-status">摸鱼中</span>
       </div>
+      <div class="pet-info-label">好感度</div>
+      <div id="pet-info-affection" class="pet-info-value pet-affection-value">1（0/100）</div>
     </div>
+  </aside>
+  <aside id="pet-chest-panel" aria-label="宝箱" aria-hidden="true">
+    <div class="pet-info-header">
+      <div class="pet-info-title">宝箱</div>
+      <button id="pet-chest-close" class="pet-info-close" type="button" title="关闭" aria-label="关闭">&times;</button>
+    </div>
+    <div class="pet-chest-summary">
+      <div class="pet-chest-art" aria-hidden="true">🎁</div>
+      <div>
+        <div id="pet-chest-status" class="pet-chest-timer">可开启</div>
+        <div class="pet-chest-caption">每 30 分钟可开启一次</div>
+      </div>
+      <button id="pet-chest-open" class="pet-chest-open" type="button">开启</button>
+    </div>
+    <div id="pet-chest-result" class="pet-chest-result" role="status">打开宝箱可随机获得食物</div>
+    <div id="pet-food-inventory" class="pet-inventory" aria-label="食物背包"></div>
   </aside>
 </div>
 
 <script src="pet-catalog.js"></script>
+<script src="pet-progression.js"></script>
 <script src="pet-state-machine.js"></script>
 <script>
 const ipcRenderer = window.workbuddy.ipc;
 const PetCatalog = window.WorkBuddyPetCatalog;
+const PetProgression = window.WorkBuddyPetProgression;
 
 // ====== 将本地绝对路径转为 file:/// URL（file:// 上下文下 CSS url() 必须用完整协议前缀） ======
 function toFileUrl(p) {
@@ -286,10 +412,19 @@ let petDisplayName = 'CodeNoNo'; // 可被重命名 IPC 覆盖
 const petSurfaceEl = document.getElementById('pet-surface');
 const petActionsEl = document.getElementById('pet-actions');
 const petInfoActionEl = document.getElementById('pet-info-action');
+const petChestActionEl = document.getElementById('pet-chest-action');
 const petInfoPanelEl = document.getElementById('pet-info-panel');
+const petChestPanelEl = document.getElementById('pet-chest-panel');
 const petInfoCloseEl = document.getElementById('pet-info-close');
+const petChestCloseEl = document.getElementById('pet-chest-close');
+const petChestOpenEl = document.getElementById('pet-chest-open');
+const petChestStatusEl = document.getElementById('pet-chest-status');
+const petChestResultEl = document.getElementById('pet-chest-result');
+const petFoodInventoryEl = document.getElementById('pet-food-inventory');
 let latestPetSettings = null;
 let infoPanelOpen = false;
+let chestPanelOpen = false;
+let chestActionPending = false;
 let surfaceCollapseTimer = null;
 let lastSurfaceInteractive = null;
 let lastPointerClientX = -1;
@@ -306,6 +441,34 @@ function renderPetProfile() {
   document.getElementById('pet-info-age').textContent = PetCatalog.getCompanionDays(settings.companionStartedAt) + ' 天';
   document.getElementById('pet-info-status').textContent = activity.label;
   document.getElementById('pet-info-status-dot').dataset.status = activity.id;
+  const affection = PetProgression.getAffectionProgress(
+    settings.affectionByPet && settings.affectionByPet[currentPetId]
+  );
+  document.getElementById('pet-info-affection').textContent = affection.isMax
+    ? affection.level + '（MAX）'
+    : affection.level + '（' + affection.current + '/' + affection.required + '）';
+}
+
+function renderChest() {
+  const settings = latestPetSettings || {};
+  const inventory = PetProgression.normalizeFoodInventory(settings.foodInventory);
+  const chest = PetProgression.getChestState(settings.chestNextAvailableAt, Date.now());
+  petChestStatusEl.textContent = chest.available ? '可开启' : PetProgression.formatCooldown(chest.remainingMs);
+  petChestOpenEl.disabled = chestActionPending || !chest.available;
+  petChestOpenEl.textContent = chestActionPending ? '开启中' : '开启';
+  const affection = PetProgression.getAffectionProgress(
+    settings.affectionByPet && settings.affectionByPet[currentPetId]
+  );
+  petFoodInventoryEl.innerHTML = PetProgression.FOOD_ITEMS.map(function renderFood(item) {
+    const count = inventory[item.id];
+    const disabled = count <= 0 || affection.isMax || chestActionPending;
+    return '<div class="pet-food-row" data-food-id="' + item.id + '">' +
+      '<div class="pet-food-icon" aria-hidden="true">' + item.icon + '</div>' +
+      '<div class="pet-food-name">' + item.name + '<span class="pet-food-effect">' + item.qualityLabel + ' · 好感度 +' + item.affection + '</span></div>' +
+      '<div class="pet-food-count">x' + count + '</div>' +
+      '<button class="pet-feed-button" type="button" data-feed-food="' + item.id + '"' + (disabled ? ' disabled' : '') + '>喂食</button>' +
+      '</div>';
+  }).join('');
 }
 
 function requestSurfaceMode(mode) {
@@ -321,7 +484,7 @@ function updateSurfaceHitTestAt(clientX, clientY) {
   lastPointerClientY = Number(clientY);
   const target = document.elementFromPoint(lastPointerClientX, lastPointerClientY);
   const interactiveTarget = target && target.closest
-    ? target.closest('#pet, #pet-actions, #pet-info-panel')
+    ? target.closest('#pet, #pet-actions, #pet-info-panel, #pet-chest-panel')
     : null;
   const interactive = isDragging || !!interactiveTarget;
   if (interactive === lastSurfaceInteractive) return;
@@ -334,28 +497,44 @@ function refreshSurfaceHitTest() {
   updateSurfaceHitTestAt(lastPointerClientX, lastPointerClientY);
 }
 
-function setInfoPanelOpen(open) {
-  infoPanelOpen = open === true;
+function setActivePanel(panel) {
+  const activePanel = panel === 'info' || panel === 'chest' ? panel : 'none';
+  infoPanelOpen = activePanel === 'info';
+  chestPanelOpen = activePanel === 'chest';
+  document.body.dataset.activePanel = activePanel;
   document.body.dataset.infoOpen = infoPanelOpen ? 'true' : 'false';
+  document.body.dataset.chestOpen = chestPanelOpen ? 'true' : 'false';
   petInfoActionEl.setAttribute('aria-expanded', infoPanelOpen ? 'true' : 'false');
+  petChestActionEl.setAttribute('aria-expanded', chestPanelOpen ? 'true' : 'false');
   petInfoPanelEl.setAttribute('aria-hidden', infoPanelOpen ? 'false' : 'true');
-  if (infoPanelOpen) {
+  petChestPanelEl.setAttribute('aria-hidden', chestPanelOpen ? 'false' : 'true');
+  if (activePanel !== 'none') {
     requestSurfaceMode('expanded');
     renderPetProfile();
+    renderChest();
   }
   refreshSurfaceHitTest();
 }
 
+function setInfoPanelOpen(open) {
+  setActivePanel(open === true ? 'info' : 'none');
+}
+
+function setChestPanelOpen(open) {
+  setActivePanel(open === true ? 'chest' : 'none');
+}
+
 function isPointerOnPetSurfaceControl() {
-  return petEl.matches(':hover') || petInfoActionEl.matches(':hover')
-    || (infoPanelOpen && petInfoPanelEl.matches(':hover'));
+  return petEl.matches(':hover') || petActionsEl.matches(':hover')
+    || (infoPanelOpen && petInfoPanelEl.matches(':hover'))
+    || (chestPanelOpen && petChestPanelEl.matches(':hover'));
 }
 
 function scheduleSurfaceCollapse() {
   if (surfaceCollapseTimer) clearTimeout(surfaceCollapseTimer);
   surfaceCollapseTimer = setTimeout(function collapsePetSurfaceWhenIdle() {
     surfaceCollapseTimer = null;
-    if (infoPanelOpen || isDragging || isPointerOnPetSurfaceControl()) return;
+    if (infoPanelOpen || chestPanelOpen || isDragging || isPointerOnPetSurfaceControl()) return;
     requestSurfaceMode('collapsed');
   }, 220);
 }
@@ -366,18 +545,25 @@ function applySurfaceLayout(layout) {
   document.body.dataset.panelSide = layout.side || 'right';
   petEl.style.left = Math.round(layout.pet.x) + 'px';
   petEl.style.top = Math.round(layout.pet.y) + 'px';
-  if (layout.action) {
-    petActionsEl.style.left = Math.round(layout.action.x) + 'px';
-    petActionsEl.style.top = Math.round(layout.action.y) + 'px';
+  if (layout.actions) {
+    petInfoActionEl.style.left = Math.round(layout.actions.info.x) + 'px';
+    petInfoActionEl.style.top = Math.round(layout.actions.info.y) + 'px';
+    petChestActionEl.style.left = Math.round(layout.actions.chest.x) + 'px';
+    petChestActionEl.style.top = Math.round(layout.actions.chest.y) + 'px';
     petActionsEl.setAttribute('aria-hidden', 'false');
   } else {
     petActionsEl.setAttribute('aria-hidden', 'true');
   }
-  if (layout.panel) {
-    petInfoPanelEl.style.left = Math.round(layout.panel.x) + 'px';
-    petInfoPanelEl.style.top = Math.round(layout.panel.y) + 'px';
+  if (layout.infoPanel || layout.panel) {
+    const infoPanel = layout.infoPanel || layout.panel;
+    petInfoPanelEl.style.left = Math.round(infoPanel.x) + 'px';
+    petInfoPanelEl.style.top = Math.round(infoPanel.y) + 'px';
   }
-  if (layout.mode === 'collapsed' && infoPanelOpen) setInfoPanelOpen(false);
+  if (layout.chestPanel) {
+    petChestPanelEl.style.left = Math.round(layout.chestPanel.x) + 'px';
+    petChestPanelEl.style.top = Math.round(layout.chestPanel.y) + 'px';
+  }
+  if (layout.mode === 'collapsed' && (infoPanelOpen || chestPanelOpen)) setActivePanel('none');
 }
 
 // ====== 缩放状态 ======
@@ -601,8 +787,12 @@ petEl.addEventListener('mouseenter', () => requestSurfaceMode('expanded'));
 petEl.addEventListener('mouseleave', scheduleSurfaceCollapse);
 petInfoActionEl.addEventListener('mouseenter', () => requestSurfaceMode('expanded'));
 petInfoActionEl.addEventListener('mouseleave', scheduleSurfaceCollapse);
+petChestActionEl.addEventListener('mouseenter', () => requestSurfaceMode('expanded'));
+petChestActionEl.addEventListener('mouseleave', scheduleSurfaceCollapse);
 petInfoPanelEl.addEventListener('mouseenter', () => requestSurfaceMode('expanded'));
 petInfoPanelEl.addEventListener('mouseleave', scheduleSurfaceCollapse);
+petChestPanelEl.addEventListener('mouseenter', () => requestSurfaceMode('expanded'));
+petChestPanelEl.addEventListener('mouseleave', scheduleSurfaceCollapse);
 petSurfaceEl.addEventListener('mouseleave', scheduleSurfaceCollapse);
 document.addEventListener('mousemove', (event) => {
   updateSurfaceHitTestAt(event.clientX, event.clientY);
@@ -622,15 +812,76 @@ petInfoActionEl.addEventListener('click', (event) => {
   if (!infoPanelOpen) scheduleSurfaceCollapse();
 });
 
+petChestActionEl.addEventListener('click', (event) => {
+  event.stopPropagation();
+  setChestPanelOpen(!chestPanelOpen);
+  if (!chestPanelOpen) scheduleSurfaceCollapse();
+});
+
 petInfoCloseEl.addEventListener('click', (event) => {
   event.stopPropagation();
   setInfoPanelOpen(false);
   scheduleSurfaceCollapse();
 });
 
+petChestCloseEl.addEventListener('click', (event) => {
+  event.stopPropagation();
+  setChestPanelOpen(false);
+  scheduleSurfaceCollapse();
+});
+
+petChestOpenEl.addEventListener('click', async function openPetChest(event) {
+  event.stopPropagation();
+  if (chestActionPending) return;
+  chestActionPending = true;
+  renderChest();
+  try {
+    const result = await ipcRenderer.invoke('pet-open-chest');
+    if (result && result.settings) latestPetSettings = result.settings;
+    if (result && result.ok && result.item) {
+      petChestResultEl.textContent = '获得 ' + result.item.icon + ' ' + result.item.name + ' x1';
+    } else if (result && result.reason === 'cooldown') {
+      petChestResultEl.textContent = '宝箱还在冷却中';
+    } else {
+      petChestResultEl.textContent = '开启失败，请稍后重试';
+    }
+  } catch (_) {
+    petChestResultEl.textContent = '开启失败，请稍后重试';
+  } finally {
+    chestActionPending = false;
+    renderPetProfile();
+    renderChest();
+  }
+});
+
+petFoodInventoryEl.addEventListener('click', async function feedPet(event) {
+  const button = event.target.closest('[data-feed-food]');
+  if (!button || button.disabled || chestActionPending) return;
+  event.stopPropagation();
+  chestActionPending = true;
+  renderChest();
+  try {
+    const result = await ipcRenderer.invoke('pet-feed-food', button.dataset.feedFood);
+    if (result && result.settings) latestPetSettings = result.settings;
+    if (result && result.ok && result.item) {
+      petChestResultEl.textContent = '已喂食 ' + result.item.icon + ' ' + result.item.name + '，好感度 +' + result.gained;
+    } else if (result && result.reason === 'max-level') {
+      petChestResultEl.textContent = '好感度已达到 10 级';
+    } else {
+      petChestResultEl.textContent = '食物数量不足';
+    }
+  } catch (_) {
+    petChestResultEl.textContent = '喂食失败，请稍后重试';
+  } finally {
+    chestActionPending = false;
+    renderPetProfile();
+    renderChest();
+  }
+});
+
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && infoPanelOpen) {
-    setInfoPanelOpen(false);
+  if (event.key === 'Escape' && (infoPanelOpen || chestPanelOpen)) {
+    setActivePanel('none');
     scheduleSurfaceCollapse();
   }
 });
@@ -647,6 +898,7 @@ async function applyPetSettings(settings) {
     : PET_REGISTRY[nextPetId].name;
   updateTooltip(currentState);
   renderPetProfile();
+  renderChest();
 }
 
 ipcRenderer.on('pet-settings', (_event, settings) => {
@@ -659,7 +911,10 @@ ipcRenderer.on('pet-settings', (_event, settings) => {
   else await switchPet('codenono');
 })();
 
-setInterval(renderPetProfile, 60000);
+setInterval(function refreshPetPanels() {
+  renderChest();
+  if (Date.now() % 60000 < 1000) renderPetProfile();
+}, 1000);
 </script>
 </body>
 </html>

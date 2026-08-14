@@ -13,6 +13,7 @@ const sourceFiles = [
   'preload-main.js',
   'preload-pet.js',
   'pet-catalog.js',
+  'pet-progression.js',
   'pet-controller.js',
   'pet-state-machine.js',
   'pet-surface-layout.js',

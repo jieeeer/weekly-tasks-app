@@ -5,7 +5,9 @@ const SEND_CHANNELS = new Set([
   'pet-surface-mode', 'pet-surface-hit-test'
 ]);
 const SYNC_CHANNELS = new Set(['pet-drag-start']);
-const INVOKE_CHANNELS = new Set(['get-pet-sprite-path', 'pet-get-settings']);
+const INVOKE_CHANNELS = new Set([
+  'get-pet-sprite-path', 'pet-get-settings', 'pet-open-chest', 'pet-feed-food'
+]);
 const RECEIVE_CHANNELS = new Set([
   'pet-intent', 'pet-reset-scale', 'pet-apply-scale', 'pet-rename', 'pet-switch', 'pet-settings',
   'pet-surface-layout'

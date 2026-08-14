@@ -76,6 +76,8 @@ async function getStablePetBounds(electronApp) {
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'workbuddy-pet-e2e-'));
   const screenshotDir = path.join(projectRoot, 'artifacts');
   const screenshotPath = path.join(screenshotDir, 'pet-info-panel.png');
+  const chestScreenshotPath = path.join(screenshotDir, 'pet-chest-panel.png');
+  const feedingScreenshotPath = path.join(screenshotDir, 'pet-feeding-jump.png');
   const settingsScreenshotPath = path.join(screenshotDir, 'pet-visibility-setting.png');
   fs.mkdirSync(screenshotDir, { recursive: true });
   let electronApp;
@@ -139,15 +141,46 @@ async function getStablePetBounds(electronApp) {
       (calls) => calls.some((call) => call.ignore === false),
       'pet hover did not enable mouse interaction'
     );
-    const bubbleGap = await petPage.evaluate(() => {
+    await petPage.waitForTimeout(180);
+    const bubbleLayout = await petPage.evaluate(() => {
       const pet = document.getElementById('pet').getBoundingClientRect();
-      const action = document.getElementById('pet-actions').getBoundingClientRect();
-      return pet.left - action.right;
+      const info = document.getElementById('pet-info-action').getBoundingClientRect();
+      const chest = document.getElementById('pet-chest-action').getBoundingClientRect();
+      const panel = document.getElementById('pet-info-panel').getBoundingClientRect();
+      const petCenter = { x: pet.left + (pet.width / 2), y: pet.top + (pet.height / 2) };
+      const radius = (bubble) => Math.hypot(
+        bubble.left + (bubble.width / 2) - petCenter.x,
+        bubble.top + (bubble.height / 2) - petCenter.y
+      );
+      return {
+        infoLeft: info.left,
+        infoTop: info.top,
+        infoBottom: info.bottom,
+        infoGap: pet.left - info.right,
+        infoRadius: radius(info),
+        chestLeft: chest.left,
+        chestTop: chest.top,
+        chestGap: pet.left - chest.right,
+        chestRadius: radius(chest),
+        panelGap: info.left - panel.right
+      };
     });
-    assert(bubbleGap <= -20, `info bubble should overlap the pet cell edge; gap=${bubbleGap}`);
+    assert.strictEqual(bubbleLayout.chestLeft, bubbleLayout.infoLeft, 'feature bubbles must use one fixed side');
+    assert(bubbleLayout.infoGap >= 13 && bubbleLayout.chestGap >= 13, 'bubbles must not overlap the pet');
+    assert(bubbleLayout.chestTop - bubbleLayout.infoBottom >= 60, 'feature bubbles need clear spacing on the arc');
+    assert(Math.abs(bubbleLayout.infoRadius - bubbleLayout.chestRadius) <= 1, 'bubbles must share one circular radius');
+    assert(bubbleLayout.infoTop < bubbleLayout.chestTop, 'info must remain above chest on the fixed left arc');
+    assert(bubbleLayout.panelGap >= 1, 'the hidden panel transition must not overlap the bubbles');
 
     await petPage.locator('#pet-info-action').click();
     await petPage.waitForFunction(() => document.body.dataset.infoOpen === 'true');
+    await petPage.waitForTimeout(180);
+    const openPanelGap = await petPage.evaluate(() => {
+      const info = document.getElementById('pet-info-action').getBoundingClientRect();
+      const panel = document.getElementById('pet-info-panel').getBoundingClientRect();
+      return info.left - panel.right;
+    });
+    assert(openPanelGap >= 7, 'the open panel must keep clear of the bubbles');
     assert.strictEqual(await petPage.locator('#pet-info-name').textContent(), 'CodeNoNo');
     assert.strictEqual(await petPage.locator('#pet-info-age').textContent(), '1 天');
     assert.strictEqual(await petPage.locator('#pet-info-status').textContent(), '摸鱼中');
@@ -158,6 +191,49 @@ async function getStablePetBounds(electronApp) {
     await petPage.screenshot({ path: screenshotPath, omitBackground: true });
     const screenshotStat = fs.statSync(screenshotPath);
     assert(screenshotStat.size > 1000, 'pet screenshot should contain rendered content');
+
+    await petPage.locator('#pet-chest-action').click();
+    await petPage.waitForFunction(() => document.body.dataset.chestOpen === 'true');
+    assert.strictEqual(await petPage.locator('#pet-chest-status').textContent(), '可开启');
+    await petPage.locator('#pet-chest-open').click();
+    const chestSettings = await waitForValue(
+      () => petPage.evaluate(() => window.workbuddy.ipc.invoke('pet-get-settings')),
+      (settings) => Object.values(settings.foodInventory).reduce((sum, count) => sum + count, 0) === 1,
+      'opening the chest did not add one food item'
+    );
+    assert(Number.isFinite(chestSettings.chestNextAvailableAt));
+    const awardedFoodId = Object.keys(chestSettings.foodInventory).find((foodId) => chestSettings.foodInventory[foodId] === 1);
+    assert(awardedFoodId, 'awarded food should be visible in the shared inventory');
+    await petPage.waitForFunction(() => /^29:5[7-9]$/.test(document.getElementById('pet-chest-status').textContent));
+    await petPage.screenshot({ path: chestScreenshotPath, omitBackground: true });
+    assert(fs.statSync(chestScreenshotPath).size > 1000, 'chest screenshot should contain rendered content');
+
+    await petPage.evaluate(() => {
+      window.__feedIntents = [];
+      window.workbuddy.ipc.on('pet-intent', (_event, intent) => window.__feedIntents.push(intent));
+    });
+    await petPage.locator(`[data-feed-food="${awardedFoodId}"]`).click();
+    const fedSettings = await waitForValue(
+      () => petPage.evaluate(() => window.workbuddy.ipc.invoke('pet-get-settings')),
+      (settings) => settings.affectionByPet.codenono === 15 && settings.foodInventory[awardedFoodId] === 0,
+      'feeding did not consume the item and increase affection'
+    );
+    assert.strictEqual(fedSettings.affectionByPet.raze, 0, 'other pets must keep independent affection');
+    await petPage.waitForFunction(() => window.__feedIntents.some((intent) => (
+      intent.state === 'jumping' && intent.source === 'user' && intent.durationMs === 2000
+    )));
+    await petPage.waitForFunction(() => getComputedStyle(document.getElementById('pet')).backgroundPositionY === '-832px');
+    await petPage.screenshot({ path: feedingScreenshotPath, omitBackground: true });
+    assert(fs.statSync(feedingScreenshotPath).size > 1000, 'feeding jump screenshot should contain rendered content');
+    await petPage.waitForTimeout(2100);
+    assert.notStrictEqual(
+      await petPage.locator('#pet').evaluate((node) => getComputedStyle(node).backgroundPositionY),
+      '-832px',
+      'feeding jump must end after two seconds'
+    );
+    await petPage.locator('#pet-info-action').click();
+    await petPage.waitForFunction(() => document.body.dataset.infoOpen === 'true');
+    assert.strictEqual(await petPage.locator('#pet-info-affection').textContent(), '1（15/100）');
 
     await petPage.locator('#pet-info-close').click();
     await petPage.evaluate(() => {
@@ -209,6 +285,8 @@ async function getStablePetBounds(electronApp) {
       'unselected pet rename was not saved'
     );
     assert.strictEqual(otherRenameSettings.selectedPetId, 'raze', 'double-click should preserve the existing select-and-rename behavior');
+    assert.strictEqual(otherRenameSettings.affectionByPet.codenono, 15);
+    assert.strictEqual(otherRenameSettings.affectionByPet.raze, 0, 'switching pets must not copy affection');
 
     const visibilityToggle = mainPage.locator('#petVisibilityToggle');
     assert.strictEqual(await visibilityToggle.isChecked(), true);
@@ -229,7 +307,7 @@ async function getStablePetBounds(electronApp) {
     await mainPage.locator('#petGrid').locator('..').screenshot({ path: settingsScreenshotPath });
     assert(fs.statSync(settingsScreenshotPath).size > 1000, 'pet visibility setting screenshot should contain rendered content');
 
-    console.log(`pet Electron interaction passed; screenshots=${screenshotPath},${settingsScreenshotPath}`);
+    console.log(`pet Electron interaction passed; screenshots=${screenshotPath},${chestScreenshotPath},${feedingScreenshotPath},${settingsScreenshotPath}`);
   } finally {
     if (electronApp) await electronApp.close().catch(() => {});
     fs.rmSync(profileDir, { recursive: true, force: true });

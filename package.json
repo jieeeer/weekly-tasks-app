@@ -1,6 +1,6 @@
 {
   "name": "weekly-tasks-memo",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "Weekly Tasks Memo - frameless desktop app",
   "main": "main.js",
   "scripts": {
@@ -15,6 +15,7 @@
     "release:check": "npm run check && npm run release:notes:check && npm run test:update-announcement && npm run test:release-notes",
     "release:publish": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-github-release.ps1",
     "test:pet-architecture": "node scripts/test-pet-architecture.js",
+    "test:pet-progression": "node scripts/test-pet-progression.js",
     "test:file-dialog": "node scripts/test-file-dialog-bridge.js"
   },
   "author": "",
