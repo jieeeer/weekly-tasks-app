@@ -456,7 +456,7 @@ body.light-theme .notebook-item-action-btn:hover { background: rgba(0,0,0,0.05);
     .subitem-row.done-status .status-btn { opacity: 0.45; }
     .subitem-row.done-status .subitem-text { text-decoration: line-through; }
     .subitem-bullet { color: var(--accent-color, #6366f1); font-weight: bold; min-width: 20px; text-align: center; font-family: monospace; font-size: 12px; flex-shrink: 0; opacity: 0.85; }
-    .subitem-text { flex: 1; word-break: break-word; line-height: 1.4; }
+    .subitem-text { flex: 1; min-width: 0; word-break: break-word; line-height: 1.4; }
     .subitem-text-input { width: 100%; background-color: var(--input-bg, rgba(15,17,26,0.9)); border: 1px solid var(--accent-color, #6366f1); color: var(--body-text-color, #e2e8f0); padding: 5px 10px; border-radius: 6px; font-size: 13px; outline: none; font-family: inherit; }
     .subitem-btn-add { background-color: transparent; border: 1px dashed var(--card-border, rgba(255,255,255,0.2)); color: var(--accent-color, #6366f1); cursor: pointer; padding: 3px 12px; border-radius: 6px; font-size: 12px; font-family: inherit; margin-top: 8px; transition: all 0.15s ease; }
     .subitem-btn-add:hover { border-color: var(--accent-color, #6366f1); background-color: var(--accent-bg, rgba(99,102,241,0.08)); }
@@ -512,31 +512,35 @@ body.light-theme .notebook-item-action-btn:hover { background: rgba(0,0,0,0.05);
       background: transparent; border: 1px solid var(--card-border, rgba(255,255,255,0.06));
       color: var(--body-meta-color, #94a3b8); font-size: 10px; font-family: inherit;
       padding: 1px 6px; border-radius: 4px; cursor: pointer; user-select: none;
-      transition: all 0.15s ease; outline: none; margin-left: auto; min-width: 70px;
+      transition: all 0.15s ease; outline: none; min-width: 70px; white-space: nowrap;
     }
     .sub-date-btn:hover { border-color: var(--accent-color, #8b93e0); color: var(--accent-color); }
+    .sub-date-btn.has-time { border-color: var(--card-hover-border, rgba(139,147,224,0.25)); color: var(--accent-color, #a5b4fc); }
+    .subitem-schedule { position: relative; display: inline-block; flex-shrink: 0; margin-left: auto; }
 
     /* Calendar popup - stays inside task-item, elevated by parent z-index */
     .cal-popup {
       display: none; position: absolute; z-index: 99999;
-      top: calc(100% + 4px); left: -20px;
+      top: calc(100% + 4px); left: 0; right: auto;
       background: #2a2f45; backdrop-filter: blur(16px);
       border: 1px solid rgba(139,147,224,0.25); border-radius: 12px;
-      padding: 14px; box-shadow: 0 16px 48px rgba(0,0,0,0.5), 0 4px 12px rgba(0,0,0,0.3);
-      width: 244px;
+      padding: 12px; box-shadow: 0 16px 48px rgba(0,0,0,0.5), 0 4px 12px rgba(0,0,0,0.3);
+      width: min(268px, calc(100vw - 24px));
       filter: none !important; /* 覆盖父级done-status的brightness */
     }
     .cal-popup.show { display: block; animation: calIn 0.15s ease-out; }
+    .cal-popup.open-up { top: auto; bottom: calc(100% + 4px); }
     @keyframes calIn { from{opacity:0;transform:scale(0.95)translateY(-4px)} to{opacity:1;transform:scale(1)translateY(0)} }
     .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .cal-header button { background:none;border:none;color:var(--accent-light,#b0baed);font-size:13px;cursor:pointer;padding:0 4px;font-family:inherit;line-height:24px; }
     .cal-header button:hover { color:var(--accent-color); }
     .cal-month-label { font-size:13px; font-weight:600; color:var(--body-text-color,#e2e8f0); }
-    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; text-align:center; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align:center; }
     .cal-dow { font-size:10px; color:var(--body-meta-color,#64748b); padding:4px 0; font-weight:600; }
     /* Calendar day - high contrast for ALL themes */
     .cal-day {
-      font-size: 13px; padding: 7px 0; border-radius: 8px;
+      height: 30px; padding: 0; border: 1px solid transparent; border-radius: 6px;
+      font-size: 12px;
       cursor: pointer; color: #e8ecf4; transition: all 0.1s ease;
       font-family: inherit; font-weight: 500;
       background: transparent;
@@ -545,6 +549,35 @@ body.light-theme .notebook-item-action-btn:hover { background: rgba(0,0,0,0.05);
     .cal-day.selected { background: #6366f1 !important; color: #fff !important; font-weight: 700; box-shadow: 0 2px 10px rgba(99,102,241,0.5); }
     .cal-day.today:not(.selected) { border: 2px solid #8b93e0; color: #c7d2fe; font-weight: 700; background: rgba(99,102,241,0.08) !important; }
     .cal-day.empty { cursor: default; background: transparent !important; }
+    .cal-time-row {
+      display: grid; grid-template-columns: 76px minmax(0, 1fr) 44px;
+      align-items: center; gap: 7px; margin-top: 10px; padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,0.09);
+    }
+    .cal-time-label { color: var(--body-meta-color, #94a3b8); font-size: 11px; }
+    .cal-time-input {
+      width: 100%; height: 30px; padding: 3px 7px;
+      border: 1px solid rgba(139,147,224,0.3); border-radius: 5px;
+      background: rgba(15,17,26,0.78); color: var(--body-text-color, #e2e8f0);
+      font: 12px/1 "Segoe UI", "Microsoft YaHei", sans-serif;
+      color-scheme: dark; outline: none;
+    }
+    .cal-time-input:focus { border-color: var(--accent-color, #8b93e0); }
+    .cal-time-clear,
+    .cal-confirm-btn {
+      height: 30px; border-radius: 5px; font-family: inherit; font-size: 11px; cursor: pointer;
+    }
+    .cal-time-clear {
+      border: 1px solid var(--card-border, rgba(255,255,255,0.1));
+      background: transparent; color: var(--body-meta-color, #94a3b8);
+    }
+    .cal-time-clear:hover { border-color: var(--accent-color, #8b93e0); color: var(--body-text-color, #e2e8f0); }
+    .cal-actions { display: flex; justify-content: flex-end; margin-top: 9px; }
+    .cal-confirm-btn {
+      width: 62px; border: 1px solid var(--accent-color, #6366f1);
+      background: var(--accent-color, #6366f1); color: #fff; font-weight: 600;
+    }
+    .cal-confirm-btn:hover { filter: brightness(1.08); }
 
     /* ===== Actions ===== */
     /* task-actions already defined above - horizontal layout */
@@ -759,6 +792,9 @@ body.light-theme .cal-day { color: #3d3830; }
 body.light-theme .cal-day:hover { background: rgba(99,102,241,0.15); color: #3d3830; }
 body.light-theme .cal-day.selected { background: #6366f1 !important; color: #fff !important; }
 body.light-theme .cal-day.today:not(.selected) { border-color: #5b8cc9; color: #2563eb; background: rgba(91,140,201,0.08) !important; }
+body.light-theme .cal-time-row { border-top-color: rgba(0,0,0,0.09); }
+body.light-theme .cal-time-input { background: #fff; color: #3d3830; color-scheme: light; }
+body.light-theme .cal-time-clear { color: #746b61; border-color: rgba(0,0,0,0.12); }
 
 /* ===== Light theme: 增强可视度 ===== */
 body.light-theme .stat-chip.pending { background-color: rgba(217,153,19,0.22); color: #b8860b; }
@@ -1318,8 +1354,10 @@ body.light-theme .status-btn.done { color: #059669; }
 
 
 <script src="pet-catalog.js"></script>
+<script src="subtask-reminder.js"></script>
 <script type="text/javascript">
 const ipcRenderer = window.workbuddy.ipc;
+const SubtaskReminder = window.WorkBuddySubtaskReminder;
 
 // ============================================================
 //  macOS Style Dialog Functions
@@ -1422,6 +1460,7 @@ function getTasksFromStorage(key) {
 }
 function saveTasksToStorage(key, tasks) {
   localStorage.setItem(STORAGE_KEY_PREFIX + key, JSON.stringify(tasks));
+  scheduleSubtaskReminderCheck(50);
 }
 
 function getWeekTasks() {
@@ -1463,6 +1502,87 @@ function formatDateLocal(d) {
 // 获取今天本地日期字符串 YYYY-MM-DD
 function todayLocalStr() {
   return formatDateLocal(new Date());
+}
+
+const SUBTASK_REMINDER_STATE_KEY = 'pet_subtask_reminder_state_v1';
+let _subtaskReminderTimer = null;
+
+function getTaskStorageBuckets() {
+  const buckets = [];
+  for (let index = 0; index < localStorage.length; index += 1) {
+    const storageKey = localStorage.key(index);
+    if (!storageKey || !storageKey.startsWith(STORAGE_KEY_PREFIX + 'week_')) continue;
+    try {
+      const tasks = JSON.parse(localStorage.getItem(storageKey));
+      if (Array.isArray(tasks)) buckets.push({ storageKey, tasks });
+    } catch (_) {}
+  }
+  return buckets;
+}
+
+function getTriggeredSubtaskReminders() {
+  try {
+    const value = JSON.parse(localStorage.getItem(SUBTASK_REMINDER_STATE_KEY));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveTriggeredSubtaskReminders(value, now) {
+  const cutoff = Number(now || Date.now()) - (30 * 24 * 60 * 60 * 1000);
+  Object.keys(value).forEach((key) => {
+    if (!Number.isFinite(Number(value[key])) || Number(value[key]) < cutoff) delete value[key];
+  });
+  localStorage.setItem(SUBTASK_REMINDER_STATE_KEY, JSON.stringify(value));
+}
+
+function clearSubtaskReminderHistory(taskId, subIdx) {
+  const triggered = getTriggeredSubtaskReminders();
+  const marker = '|' + String(taskId) + '|' + String(subIdx) + '|';
+  let changed = false;
+  Object.keys(triggered).forEach((key) => {
+    if (key.indexOf(marker) !== -1) {
+      delete triggered[key];
+      changed = true;
+    }
+  });
+  if (changed) saveTriggeredSubtaskReminders(triggered, Date.now());
+}
+
+function scheduleSubtaskReminderCheck(delayMs) {
+  if (_subtaskReminderTimer) clearTimeout(_subtaskReminderTimer);
+  const delay = Math.max(20, Math.min(60000, Number(delayMs) || 60000));
+  _subtaskReminderTimer = setTimeout(checkSubtaskReminders, delay);
+}
+
+function checkSubtaskReminders() {
+  _subtaskReminderTimer = null;
+  const now = Date.now();
+  const triggered = getTriggeredSubtaskReminders();
+  const result = SubtaskReminder.collectReminderCandidates(getTaskStorageBuckets(), {
+    now,
+    triggeredKeys: new Set(Object.keys(triggered))
+  });
+  const handledKeys = result.due.map((item) => item.key).concat(result.suppressedKeys);
+  if (handledKeys.length) {
+    handledKeys.forEach((key) => { triggered[key] = now; });
+    saveTriggeredSubtaskReminders(triggered, now);
+  }
+  if (result.due.length) {
+    ipc.send('pet-task-reminder', {
+      items: result.due.slice(0, 10).map((item) => ({
+        text: item.text,
+        date: item.date,
+        time: item.time
+      })),
+      totalCount: result.due.length
+    });
+  }
+  const nextDelay = result.nextDueAt === null
+    ? 60000
+    : Math.max(20, Math.min(60000, result.nextDueAt - now));
+  scheduleSubtaskReminderCheck(nextDelay);
 }
 
 function getWeekRange(offset) {
@@ -3063,13 +3183,14 @@ function render() {
           const subStatusClass = si.status === 'done' ? ' done-status' : '';
           const subStatusText = si.status === 'done' ? '已完成' : (si.status === 'processing' ? '处理中' : '未完成');
           const subDateStr = (typeof si === 'object' && si.subDate) || todayLocalStr();
+          const subTimeStr = typeof si === 'object' ? SubtaskReminder.normalizeTime(si.subTime) : '';
           const sdt = new Date(subDateStr + 'T00:00:00');
           const subDateDisplay = (sdt.getMonth()+1) + '/' + sdt.getDate();
           subHtml += `<li class="subitem-row${subStatusClass}" data-task-id="${tk.id}" data-sub-idx="${si.originalIndex}">
             <span class="subitem-bullet">${idx+1})</span>
             <span class="subitem-text" id="subtext-${tk.id}-${si.originalIndex}" ondblclick="startEditSubItem('${tk.id}',${si.originalIndex})" title="双击编辑">${escapeHtml(si.text || si)}</span>
-            <div style="position:relative;display:inline-block;" id="sdp-${tk.id}-${si.originalIndex}">
-              <button class="sub-date-btn" onclick="event.stopPropagation();toggleDatePicker('${tk.id}','sub',this,${si.originalIndex})" title="选择日期">📅${subDateDisplay}</button>
+            <div class="subitem-schedule" id="sdp-${tk.id}-${si.originalIndex}">
+              <button class="sub-date-btn${subTimeStr ? ' has-time' : ''}" onclick="event.stopPropagation();toggleDatePicker('${tk.id}','sub',this,${si.originalIndex})" title="选择日期和时间">📅${subDateDisplay}${subTimeStr ? ' · ' + subTimeStr : ''}</button>
             </div>
             <div class="subitem-actions">
               <div style="position:relative;display:inline-block;">
@@ -3233,6 +3354,21 @@ function changeSubItemDate(taskId, subIdx, dateStr) {
   }
 }
 
+function changeSubItemSchedule(taskId, subIdx, dateStr, timeStr) {
+  const ts = getWeekTasks();
+  const t = ts.find(task => task.id === taskId);
+  if (!t || !t.subItems || typeof t.subItems[subIdx] !== 'object') return;
+  const date = SubtaskReminder.normalizeDate(dateStr) || todayLocalStr();
+  const time = SubtaskReminder.normalizeTime(timeStr);
+  t.subItems[subIdx].subDate = date;
+  if (time) t.subItems[subIdx].subTime = time;
+  else delete t.subItems[subIdx].subTime;
+  clearSubtaskReminderHistory(taskId, subIdx);
+  t.updatedAt = Date.now();
+  saveWeekTasks(ts);
+  render();
+}
+
 // ===== Custom Mac-style Calendar Picker =====
 let _activeCal = null;
 let _topZIndex = 1000; // 动态递增，确保最新弹窗永远在最上层
@@ -3257,6 +3393,7 @@ function toggleDatePicker(id, type, btnEl, subIdx) {
 
   // Get current date value
   let dateVal;
+  let timeVal = '';
   if (type === 'task') {
     const t = getWeekTasks().find(x => x.id === id);
     dateVal = t ? (t.taskDate || (t.createdAt ? formatDateLocal(new Date(t.createdAt)) : todayLocalStr())) : '';
@@ -3264,6 +3401,7 @@ function toggleDatePicker(id, type, btnEl, subIdx) {
     const pt = getWeekTasks().find(x => x.id === id);
     if (pt && pt.subItems && typeof pt.subItems[subIdx] === 'object') {
       dateVal = pt.subItems[subIdx].subDate || todayLocalStr();
+      timeVal = SubtaskReminder.normalizeTime(pt.subItems[subIdx].subTime);
     }
   }
 
@@ -3278,11 +3416,12 @@ function toggleDatePicker(id, type, btnEl, subIdx) {
   _activeCal = calKey;
   container.appendChild(popup);
 
-  buildCalendar(popup, dateVal || todayLocalStr(), function(selected) {
-    if (type === 'task') changeTaskDate(id, selected); else changeSubItemDate(id, subIdx, selected);
+  buildCalendar(popup, dateVal || todayLocalStr(), function(selected, selectedTime) {
+    if (type === 'task') changeTaskDate(id, selected);
+    else changeSubItemSchedule(id, subIdx, selected, selectedTime);
     removeCalendar(popup);
     _activeCal = null;
-  });
+  }, { enableTime: type === 'sub', timeValue: timeVal });
 
   // 提升父级task-item的z-index到最新值
   const taskItem = container.closest('.task-item');
@@ -3297,10 +3436,41 @@ function toggleDatePicker(id, type, btnEl, subIdx) {
   }, 1);
 }
 
-function buildCalendar(container, defaultVal, onSelect) {
+function positionCalendarPopup(popup, button) {
+  if (!popup || !button) return;
+  popup.classList.remove('open-up');
+  popup.style.left = '0px';
+  popup.style.right = 'auto';
+  popup.style.top = 'calc(100% + 4px)';
+  popup.style.bottom = 'auto';
+  const popupWidth = popup.offsetWidth;
+  const popupHeight = popup.offsetHeight;
+  const buttonRect = button.getBoundingClientRect();
+  const offsetParentRect = popup.offsetParent
+    ? popup.offsetParent.getBoundingClientRect()
+    : { left: 0, top: 0 };
+  const viewportMargin = 12;
+  const maxLeft = Math.max(viewportMargin, window.innerWidth - viewportMargin - popupWidth);
+  const desiredLeft = Math.min(Math.max(buttonRect.left, viewportMargin), maxLeft);
+  const belowTop = buttonRect.bottom + 4;
+  const aboveTop = buttonRect.top - popupHeight - 4;
+  const maxTop = Math.max(viewportMargin, window.innerHeight - viewportMargin - popupHeight);
+  let desiredTop = belowTop;
+  if (belowTop + popupHeight > window.innerHeight - viewportMargin) {
+    desiredTop = aboveTop >= viewportMargin ? aboveTop : Math.min(Math.max(belowTop, viewportMargin), maxTop);
+  }
+  popup.style.left = (desiredLeft - offsetParentRect.left) + 'px';
+  popup.style.top = (desiredTop - offsetParentRect.top) + 'px';
+}
+
+function buildCalendar(container, defaultVal, onSelect, options) {
+  const config = options && typeof options === 'object' ? options : {};
+  const enableTime = config.enableTime === true;
   const d = defaultVal ? (new Date(defaultVal + 'T00:00:00') || new Date()) : new Date();
-  const year = d.getFullYear(), month = d.getMonth(), day = d.getDate();
+  const year = d.getFullYear(), month = d.getMonth();
   let curYear = year, curMonth = month;
+  let selectedDate = SubtaskReminder.normalizeDate(defaultVal) || todayLocalStr();
+  let selectedTime = SubtaskReminder.normalizeTime(config.timeValue);
 
   function render() {
     container.innerHTML = '';
@@ -3337,12 +3507,53 @@ function buildCalendar(container, defaultVal, onSelect) {
       e.textContent = i;
       const fd = new Date(curYear, curMonth, i);
       const fs = formatDateLocal(fd);  // 本地时间安全
-      if (i === day && curMonth === month && curYear === year) e.classList.add('selected');
+      if (fs === selectedDate) e.classList.add('selected');
       if (fd.getDate()===today.getDate()&&fd.getMonth()===today.getMonth()&&fd.getFullYear()===today.getFullYear()) e.classList.add('today');
-      e.onclick = function(){ onSelect(fs); };
+      e.onclick = function(){
+        if (!enableTime) { onSelect(fs); return; }
+        selectedDate = fs;
+        render();
+      };
       grid.appendChild(e);
     }
     container.appendChild(grid);
+    if (enableTime) {
+      const timeRow = document.createElement('div');
+      timeRow.className = 'cal-time-row';
+      const timeLabel = document.createElement('span');
+      timeLabel.className = 'cal-time-label';
+      timeLabel.textContent = '时间（可选）';
+      const timeInput = document.createElement('input');
+      timeInput.className = 'cal-time-input';
+      timeInput.type = 'time';
+      timeInput.value = selectedTime;
+      timeInput.setAttribute('aria-label', '子任务提醒时间');
+      timeInput.oninput = function() { selectedTime = SubtaskReminder.normalizeTime(timeInput.value); };
+      const clearTime = document.createElement('button');
+      clearTime.type = 'button';
+      clearTime.className = 'cal-time-clear';
+      clearTime.textContent = '清除';
+      clearTime.onclick = function() {
+        selectedTime = '';
+        timeInput.value = '';
+        timeInput.focus();
+      };
+      timeRow.appendChild(timeLabel);
+      timeRow.appendChild(timeInput);
+      timeRow.appendChild(clearTime);
+      container.appendChild(timeRow);
+
+      const actions = document.createElement('div');
+      actions.className = 'cal-actions';
+      const confirm = document.createElement('button');
+      confirm.type = 'button';
+      confirm.className = 'cal-confirm-btn';
+      confirm.textContent = '确定';
+      confirm.onclick = function() { onSelect(selectedDate, selectedTime); };
+      actions.appendChild(confirm);
+      container.appendChild(actions);
+    }
+    positionCalendarPopup(container, container.parentElement.querySelector('.mac-date-btn, .sub-date-btn'));
   }
   render();
 }
@@ -3607,8 +3818,11 @@ function finishEditSubItem(id, idx) {
     if (!nt) {
       t.subItems.splice(idx, 1);
     } else {
-      const oldStatus = typeof t.subItems[idx] === 'object' ? t.subItems[idx].status : 'pending';
-      t.subItems[idx] = { text: nt, status: oldStatus };
+      const currentSubtask = t.subItems[idx];
+      const oldStatus = typeof currentSubtask === 'object' ? currentSubtask.status : 'pending';
+      t.subItems[idx] = typeof currentSubtask === 'object'
+        ? Object.assign({}, currentSubtask, { text: nt, status: oldStatus })
+        : { text: nt, status: oldStatus };
     }
     t.updatedAt = Date.now(); saveWeekTasks(ts); render();
   }
@@ -3892,6 +4106,7 @@ document.getElementById('taskInput').addEventListener('keydown', function(e) {
     buildThemeOptions();
     applyTheme(currentThemeId);
     render();
+    scheduleSubtaskReminderCheck(100);
   } catch(err) {
     console.error('Init error:', err);
     await showMacAlert('初始化出错: ' + err.message + '\n\n请按 F5 刷新，或在设置中重置数据。', '错误');

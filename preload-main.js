@@ -5,7 +5,7 @@ const SEND_CHANNELS = new Set([
   'enter-small-window-mode', 'exit-small-window-mode',
   'update-hotkey', 'update-small-window-hotkey', 'update-date-input-hotkey',
   'pause-hotkeys', 'resume-hotkeys',
-  'pet-set-scale', 'pet-rename', 'pet-switch', 'pet-state', 'pet-domain-event', 'pet-set-visible'
+  'pet-set-scale', 'pet-rename', 'pet-switch', 'pet-state', 'pet-domain-event', 'pet-task-reminder', 'pet-set-visible'
 ]);
 
 const INVOKE_CHANNELS = new Set([

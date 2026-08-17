@@ -1,6 +1,9 @@
 const assert = require('assert');
 const fs = require('fs');
 const PetCatalog = require('../pet-catalog');
+const PetActivity = require('../pet-activity-monitor');
+const PetTalk = require('../pet-talk');
+const SubtaskReminder = require('../subtask-reminder');
 const PetProgression = require('../pet-progression');
 const { PetController, PRIORITY } = require('../pet-controller');
 const { PetStateMachine } = require('../pet-state-machine');
@@ -16,6 +19,9 @@ assert.strictEqual(PetCatalog.getCompanionDays('2026-08-08T00:00:00.000Z', '2026
 assert.strictEqual(PetCatalog.getCompanionDays('2026-08-08T00:00:00.000Z', '2026-08-10T00:00:00.000Z'), 3);
 assert.strictEqual(PetProgression.MAX_LEVEL, 10);
 assert.strictEqual(PetProgression.MAX_AFFECTION, 900);
+assert.strictEqual(PetActivity.DEFAULT_ACTIVITY_THRESHOLD, 60);
+assert.strictEqual(PetTalk.TALK_MESSAGES.length, 5);
+assert.strictEqual(SubtaskReminder.REMINDER_GRACE_MS, 300000);
 
 const dispatched = [];
 const activityStatuses = [];
@@ -73,6 +79,12 @@ const actionRadius = (action) => Math.hypot(
 );
 assert(Math.abs(actionRadius(fixedLeftLayout.actions.info) - actionRadius(fixedLeftLayout.actions.chest)) <= 1);
 assert.strictEqual(fixedLeftLayout.actions.info.x - (fixedLeftLayout.panel.x + fixedLeftLayout.panel.width), 8);
+assert(fixedLeftLayout.talk, 'expanded layout must reserve a pet talk bubble');
+assert.strictEqual(fixedLeftLayout.talk.width, PetSurfaceLayout.TALK_BUBBLE_WIDTH);
+assert.strictEqual(fixedLeftLayout.talk.height, PetSurfaceLayout.TALK_BUBBLE_HEIGHT);
+assert(fixedLeftLayout.talk.x + fixedLeftLayout.talk.width < fixedLeftLayout.pet.x);
+assert(fixedLeftLayout.talk.y > fixedLeftLayout.actions.info.y + fixedLeftLayout.actions.info.size);
+assert(fixedLeftLayout.talk.y + fixedLeftLayout.talk.height < fixedLeftLayout.actions.chest.y);
 
 const leftLayout = PetSurfaceLayout.computePetSurfaceLayout({
   mode: 'expanded',
@@ -164,6 +176,19 @@ assert.match(mainSource, /companionStartedAt/);
 assert.match(mainSource, /version:\s*3/);
 assert.match(mainSource, /ipcMain\.handle\('pet-open-chest'/);
 assert.match(mainSource, /ipcMain\.handle\('pet-feed-food'/);
+assert.match(mainSource, /ipcMain\.handle\('pet-get-activity-snapshot'/);
+assert.match(mainSource, /require\('uiohook-napi'\)/);
+assert.match(mainSource, /startGlobalInputMonitoring\(\)/);
+assert.match(mainSource, /stopGlobalInputMonitoring\(\)/);
+assert.match(mainSource, /new PetTalk\.PetTalkScheduler\(/);
+assert.match(mainSource, /petTalkScheduler\.start\(\)/);
+assert.match(mainSource, /petTalkScheduler\.stop\(\)/);
+assert.match(mainSource, /ipcMain\.on\('pet-task-reminder'/);
+assert.match(mainSource, /new PetActivity\.PetActivityAnimationGate\(\)/);
+assert.match(mainSource, /function playPetInputAnimationOnce\(\)/);
+assert.match(mainSource, /function selectManualPetState\(state\)/);
+assert.match(mainSource, /click: \(\) => selectManualPetState\('idle'\)/);
+assert.match(mainSource, /click: \(\) => selectManualPetState\('running'\)/);
 assert.match(weeklySource, /emitPetDomainEvent\('task\.status\.changed'/);
 assert.match(weeklySource, /petLabel\.contentEditable !== 'true'/);
 assert.match(weeklySource, /id="petVisibilityToggle"/);
@@ -176,16 +201,24 @@ assert.doesNotMatch(petPreloadSource, /contextBridge\.exposeInMainWorld\([^,]+,\
 assert.match(mainPreloadSource, /pet-get-visible/);
 assert.match(mainPreloadSource, /pet-set-visible/);
 assert.match(mainPreloadSource, /pet-visible-changed/);
+assert.match(mainPreloadSource, /'pet-task-reminder'/);
 assert.match(petPreloadSource, /pet-surface-layout/);
+assert.match(petPreloadSource, /'pet-talk'/);
 assert.match(petPreloadSource, /pet-surface-hit-test/);
 assert.match(petSource, /id="pet-info-action"/);
+assert.match(petSource, /id="pet-talk-bubble"/);
+assert.match(petSource, /ipcRenderer\.on\('pet-talk'/);
+assert.match(weeklySource, /<script src="subtask-reminder\.js"><\/script>/);
+assert.match(weeklySource, /timeInput\.className = 'cal-time-input'/);
+assert.match(weeklySource, /function checkSubtaskReminders\(\)/);
+assert.match(weeklySource, /ipc\.send\('pet-task-reminder'/);
 assert.match(petSource, /id="pet-info-panel"/);
 assert.match(petSource, /id="pet-chest-action"/);
 assert.match(petSource, /id="pet-chest-panel"/);
 assert.match(petSource, /id="pet-info-affection"/);
 assert.match(petSource, /PetCatalog\.getCompanionDays/);
 for (const runtimeFile of [
-  'preload-main.js', 'preload-pet.js', 'pet-catalog.js', 'pet-progression.js', 'pet-controller.js', 'pet-state-machine.js',
+  'preload-main.js', 'preload-pet.js', 'pet-catalog.js', 'pet-activity-monitor.js', 'pet-talk.js', 'subtask-reminder.js', 'pet-progression.js', 'pet-controller.js', 'pet-state-machine.js',
   'pet-surface-layout.js'
 ]) {
   assert(packageConfig.build.files.includes(runtimeFile), `build.files must include ${runtimeFile}`);

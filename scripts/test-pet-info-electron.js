@@ -72,21 +72,27 @@ async function getStablePetBounds(electronApp) {
 (async () => {
   const { _electron } = loadPlaywright();
   const projectRoot = path.resolve(__dirname, '..');
-  const electronPath = require(path.join(projectRoot, 'node_modules', 'electron'));
+  const configuredExecutable = process.env.WORKBUDDY_E2E_EXECUTABLE;
+  const electronPath = configuredExecutable
+    ? path.resolve(configuredExecutable)
+    : require(path.join(projectRoot, 'node_modules', 'electron'));
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'workbuddy-pet-e2e-'));
   const screenshotDir = path.join(projectRoot, 'artifacts');
   const screenshotPath = path.join(screenshotDir, 'pet-info-panel.png');
   const chestScreenshotPath = path.join(screenshotDir, 'pet-chest-panel.png');
   const feedingScreenshotPath = path.join(screenshotDir, 'pet-feeding-jump.png');
   const settingsScreenshotPath = path.join(screenshotDir, 'pet-visibility-setting.png');
+  const talkScreenshotPath = path.join(screenshotDir, 'pet-talk-bubble.png');
   fs.mkdirSync(screenshotDir, { recursive: true });
   let electronApp;
 
   try {
+    const launchArgs = [`--user-data-dir=${profileDir}`];
+    if (!configuredExecutable) launchArgs.push(projectRoot);
     electronApp = await _electron.launch({
       executablePath: electronPath,
-      args: [`--user-data-dir=${profileDir}`, projectRoot],
-      cwd: projectRoot,
+      args: launchArgs,
+      cwd: configuredExecutable ? path.dirname(electronPath) : projectRoot,
       env: Object.assign({}, process.env, { ELECTRON_ENABLE_LOGGING: '1' })
     });
 
@@ -109,6 +115,27 @@ async function getStablePetBounds(electronApp) {
     assert(initialBounds, 'pet window should exist');
     assert.strictEqual(await petPage.locator('body').getAttribute('data-surface-mode'), 'collapsed');
     const initialSettings = await petPage.evaluate(() => window.workbuddy.ipc.invoke('pet-get-settings'));
+    const activitySnapshot = await petPage.evaluate(() => window.workbuddy.ipc.invoke('pet-get-activity-snapshot'));
+    assert.strictEqual(activitySnapshot.monitoring, true, 'native global input monitoring must be running');
+    assert.strictEqual(activitySnapshot.threshold, 60);
+    assert.strictEqual(activitySnapshot.windowMs, 300000);
+    const talkMessage = '看看远处，让眼睛放松一下吧。';
+    await electronApp.evaluate(({ BrowserWindow }, payload) => {
+      const petWindow = BrowserWindow.getAllWindows().find((window) => window.getTitle() === 'Desktop Pet');
+      petWindow.webContents.send('pet-talk', payload);
+    }, { message: talkMessage, durationMs: 3000 });
+    await petPage.waitForFunction(() => document.body.dataset.talkVisible === 'true');
+    assert.strictEqual(await petPage.locator('#pet-talk-bubble').textContent(), talkMessage);
+    assert.strictEqual(await petPage.locator('#pet-talk-bubble').getAttribute('aria-hidden'), 'false');
+    const talkLayout = await petPage.evaluate(() => {
+      const pet = document.getElementById('pet').getBoundingClientRect();
+      const talk = document.getElementById('pet-talk-bubble').getBoundingClientRect();
+      return { petLeft: pet.left, talkRight: talk.right, talkWidth: talk.width, talkHeight: talk.height };
+    });
+    assert(talkLayout.talkRight < talkLayout.petLeft, 'talk bubble must stay to the left of the pet');
+    assert(talkLayout.talkWidth >= 210 && talkLayout.talkHeight >= 50, 'talk bubble must keep a stable readable size');
+    await petPage.screenshot({ path: talkScreenshotPath, omitBackground: true });
+    assert(fs.statSync(talkScreenshotPath).size > 1000, 'talk screenshot should contain rendered content');
     await electronApp.evaluate(({ BrowserWindow }) => {
       const petWindow = BrowserWindow.getAllWindows().find((window) => window.getTitle() === 'Desktop Pet');
       const original = petWindow.setIgnoreMouseEvents;
@@ -246,6 +273,7 @@ async function getStablePetBounds(electronApp) {
     const finalSettings = await petPage.evaluate(() => window.workbuddy.ipc.invoke('pet-get-settings'));
     assert.deepStrictEqual(finalSettings.position, initialSettings.position, 'bubble and panel interaction must not start a pet drag');
     assert.deepStrictEqual(collapsedBounds, initialBounds, 'collapse must only hide controls');
+    assert.strictEqual(await petPage.locator('body').getAttribute('data-talk-visible'), 'false');
     const hitTestCalls = await electronApp.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows().find((item) => item.getTitle() === 'Desktop Pet');
       return window.__hitTestCalls;
@@ -307,7 +335,7 @@ async function getStablePetBounds(electronApp) {
     await mainPage.locator('#petGrid').locator('..').screenshot({ path: settingsScreenshotPath });
     assert(fs.statSync(settingsScreenshotPath).size > 1000, 'pet visibility setting screenshot should contain rendered content');
 
-    console.log(`pet Electron interaction passed; screenshots=${screenshotPath},${chestScreenshotPath},${feedingScreenshotPath},${settingsScreenshotPath}`);
+    console.log(`pet Electron interaction passed; screenshots=${screenshotPath},${chestScreenshotPath},${feedingScreenshotPath},${settingsScreenshotPath},${talkScreenshotPath}`);
   } finally {
     if (electronApp) await electronApp.close().catch(() => {});
     fs.rmSync(profileDir, { recursive: true, force: true });

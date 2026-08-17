@@ -52,6 +52,48 @@
   }
   #pet:hover #pet-tooltip { opacity: 1; } /* hover 显示 */
 
+  #pet-talk-bubble {
+    position: absolute;
+    width: 220px;
+    min-height: 56px;
+    padding: 10px 13px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 8px;
+    background: rgba(28, 30, 35, 0.97);
+    color: #f7f7f5;
+    box-shadow: 0 7px 20px rgba(0, 0, 0, 0.32);
+    font-size: 13px;
+    line-height: 1.45;
+    letter-spacing: 0;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(6px) scale(0.98);
+    transform-origin: right center;
+    transition: opacity 160ms ease, transform 160ms ease, visibility 0s linear 160ms;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  #pet-talk-bubble::after {
+    content: '';
+    position: absolute;
+    right: -8px;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.28);
+    border-right: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(28, 30, 35, 0.97);
+    transform: translateY(-50%) rotate(45deg);
+  }
+
+  body[data-talk-visible="true"][data-active-panel="none"] #pet-talk-bubble {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(0) scale(1);
+    transition-delay: 0s;
+  }
+
   #pet-actions {
     position: absolute;
     inset: 0;
@@ -296,11 +338,12 @@
 
 </style>
 </head>
-<body data-surface-mode="collapsed" data-panel-side="left" data-info-open="false" data-chest-open="false" data-active-panel="none">
+<body data-surface-mode="collapsed" data-panel-side="left" data-info-open="false" data-chest-open="false" data-active-panel="none" data-talk-visible="false">
 <div id="pet-surface">
   <div id="pet">
     <span id="pet-tooltip">CodeNoNo</span>
   </div>
+  <div id="pet-talk-bubble" role="status" aria-live="polite" aria-hidden="true"></div>
   <div id="pet-actions" aria-hidden="true">
     <button id="pet-info-action" class="pet-action-button" type="button" title="宠物信息" aria-label="宠物信息" aria-expanded="false">
       <span class="pet-action-icon" aria-hidden="true">i</span>
@@ -411,6 +454,7 @@ let petEl = document.getElementById('pet');
 let petDisplayName = 'CodeNoNo'; // 可被重命名 IPC 覆盖
 const petSurfaceEl = document.getElementById('pet-surface');
 const petActionsEl = document.getElementById('pet-actions');
+const petTalkBubbleEl = document.getElementById('pet-talk-bubble');
 const petInfoActionEl = document.getElementById('pet-info-action');
 const petChestActionEl = document.getElementById('pet-chest-action');
 const petInfoPanelEl = document.getElementById('pet-info-panel');
@@ -426,6 +470,7 @@ let infoPanelOpen = false;
 let chestPanelOpen = false;
 let chestActionPending = false;
 let surfaceCollapseTimer = null;
+let petTalkHideTimer = null;
 let lastSurfaceInteractive = null;
 let lastPointerClientX = -1;
 let lastPointerClientY = -1;
@@ -545,6 +590,12 @@ function applySurfaceLayout(layout) {
   document.body.dataset.panelSide = layout.side || 'right';
   petEl.style.left = Math.round(layout.pet.x) + 'px';
   petEl.style.top = Math.round(layout.pet.y) + 'px';
+  if (layout.talk) {
+    petTalkBubbleEl.style.left = Math.round(layout.talk.x) + 'px';
+    petTalkBubbleEl.style.top = Math.round(layout.talk.y) + 'px';
+    petTalkBubbleEl.style.width = Math.round(layout.talk.width) + 'px';
+    petTalkBubbleEl.style.minHeight = Math.round(layout.talk.height) + 'px';
+  }
   if (layout.actions) {
     petInfoActionEl.style.left = Math.round(layout.actions.info.x) + 'px';
     petInfoActionEl.style.top = Math.round(layout.actions.info.y) + 'px';
@@ -674,6 +725,22 @@ const petStateMachine = new window.WorkBuddyPetStateMachine.PetStateMachine({
 // 主进程统一下发带来源、优先级和持续时间的动作意图。
 ipcRenderer.on('pet-intent', (_event, intent) => {
   petStateMachine.applyIntent(intent);
+});
+
+ipcRenderer.on('pet-talk', (_event, payload) => {
+  const data = payload && typeof payload === 'object' ? payload : {};
+  const message = String(data.message || '').trim().slice(0, 80);
+  if (!message) return;
+  if (petTalkHideTimer) clearTimeout(petTalkHideTimer);
+  petTalkBubbleEl.textContent = message;
+  petTalkBubbleEl.setAttribute('aria-hidden', 'false');
+  document.body.dataset.talkVisible = 'true';
+  const durationMs = Math.min(15000, Math.max(3000, Number(data.durationMs) || 8000));
+  petTalkHideTimer = setTimeout(() => {
+    petTalkHideTimer = null;
+    document.body.dataset.talkVisible = 'false';
+    petTalkBubbleEl.setAttribute('aria-hidden', 'true');
+  }, durationMs);
 });
 
 ipcRenderer.on('pet-surface-layout', (_event, layout) => {

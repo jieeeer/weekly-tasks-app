@@ -1,5 +1,10 @@
 $ErrorActionPreference = 'Stop'
 
+if (-not (Get-Command Get-FileHash -ErrorAction SilentlyContinue)) {
+  $utilityModule = Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1'
+  Import-Module -Name $utilityModule -ErrorAction Stop
+}
+
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $assetsRoot = Join-Path $root '_gitee_assets_wt'
 
@@ -8,6 +13,9 @@ $mirroredFiles = @(
   'preload-main.js',
   'preload-pet.js',
   'pet-catalog.js',
+  'pet-activity-monitor.js',
+  'pet-talk.js',
+  'subtask-reminder.js',
   'pet-progression.js',
   'pet-controller.js',
   'pet-state-machine.js',

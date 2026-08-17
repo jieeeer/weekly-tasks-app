@@ -5,6 +5,9 @@ const { exec, spawn } = require('child_process');
 const os = require('os');
 const crypto = require('crypto');
 const PetCatalog = require('./pet-catalog');
+const PetActivity = require('./pet-activity-monitor');
+const PetTalk = require('./pet-talk');
+const SubtaskReminder = require('./subtask-reminder');
 const PetProgression = require('./pet-progression');
 const { PetController, DOMAIN_EVENT_TYPES } = require('./pet-controller');
 const PetSurfaceLayout = require('./pet-surface-layout');
@@ -88,6 +91,20 @@ let petAnchor = null;
 let petSurfaceMode = 'collapsed';
 let currentPetSurfaceLayout = null;
 let petSurfaceInteractive = null;
+let petDomainActivityStatus = 'slacking';
+let petInputActivityActive = false;
+let globalInputHook = null;
+let globalInputListeners = null;
+let petActivityTickTimer = null;
+let petInputAnimationTimer = null;
+const pressedGlobalKeys = new Set();
+
+function syncPetActivityStatus() {
+  const effectiveStatus = petInputActivityActive || petDomainActivityStatus === 'working'
+    ? 'working'
+    : 'slacking';
+  if (loadPetSettings().activityStatus !== effectiveStatus) updatePetSettings({ activityStatus: effectiveStatus });
+}
 
 const petController = new PetController((intent) => {
   if (petWindow && !petWindow.isDestroyed()) {
@@ -95,9 +112,121 @@ const petController = new PetController((intent) => {
   }
 }, {
   onActivityStatus(status) {
-    if (loadPetSettings().activityStatus !== status) updatePetSettings({ activityStatus: status });
+    petDomainActivityStatus = PetCatalog.normalizeActivityStatus(status);
+    syncPetActivityStatus();
   }
 });
+
+const petActivityAnimationGate = new PetActivity.PetActivityAnimationGate();
+
+function finishPetInputAnimation() {
+  if (petInputAnimationTimer) clearTimeout(petInputAnimationTimer);
+  petInputAnimationTimer = null;
+  petActivityAnimationGate.finish();
+}
+
+function playPetInputAnimationOnce() {
+  if (!petActivityAnimationGate.start()) return false;
+  petController.requestState('idle', {
+    source: 'system',
+    payload: { reason: 'global-input-base' }
+  });
+  petController.requestState('running', {
+    source: 'system',
+    durationMs: PetActivity.PROCESSING_ANIMATION_MS,
+    payload: { reason: 'global-input' }
+  });
+  petInputAnimationTimer = setTimeout(finishPetInputAnimation, PetActivity.PROCESSING_ANIMATION_MS);
+  return true;
+}
+
+function selectManualPetState(state) {
+  if (!PetCatalog.hasAnimationState(state)) return null;
+  finishPetInputAnimation();
+  petActivityAnimationGate.setManualState(state);
+  return petController.requestState(state, {
+    source: 'user',
+    payload: { reason: 'manual-selection' }
+  });
+}
+
+const petActivityMonitor = new PetActivity.PetActivityMonitor({
+  onInteraction() {
+    playPetInputAnimationOnce();
+  },
+  onActivityChange(active) {
+    petInputActivityActive = active === true;
+    syncPetActivityStatus();
+  }
+});
+
+function showPetTalk(payload) {
+  if (!petVisible || !petWindow || petWindow.isDestroyed()) return false;
+  petWindow.webContents.send('pet-talk', payload);
+  return true;
+}
+
+const petTalkScheduler = new PetTalk.PetTalkScheduler({
+  onTalk(_message, payload) {
+    showPetTalk(payload);
+  }
+});
+
+function startGlobalInputMonitoring() {
+  if (globalInputHook) return;
+  try {
+    const hookModule = require('uiohook-napi');
+    const hook = hookModule && hookModule.uIOhook;
+    if (!hook || typeof hook.start !== 'function') throw new Error('uIOhook export is unavailable');
+    const onKeyDown = (event) => {
+      const keycode = Number(event && event.keycode);
+      if (Number.isFinite(keycode)) {
+        if (pressedGlobalKeys.has(keycode)) return;
+        pressedGlobalKeys.add(keycode);
+      }
+      petActivityMonitor.recordInput('keyboard');
+    };
+    const onKeyUp = (event) => {
+      const keycode = Number(event && event.keycode);
+      if (Number.isFinite(keycode)) pressedGlobalKeys.delete(keycode);
+    };
+    const onMouseDown = () => petActivityMonitor.recordInput('mouse');
+    hook.on('keydown', onKeyDown);
+    hook.on('keyup', onKeyUp);
+    hook.on('mousedown', onMouseDown);
+    globalInputListeners = { onKeyDown, onKeyUp, onMouseDown };
+    globalInputHook = hook;
+    petDomainActivityStatus = 'slacking';
+    petInputActivityActive = false;
+    syncPetActivityStatus();
+    hook.start();
+    petActivityTickTimer = setInterval(() => petActivityMonitor.tick(), 1000);
+    console.log(`[PetActivity] 全局输入监测已启动，5 分钟阈值=${PetActivity.DEFAULT_ACTIVITY_THRESHOLD}`);
+  } catch (err) {
+    globalInputHook = null;
+    globalInputListeners = null;
+    console.warn('[PetActivity] 全局输入监测启动失败:', err.message);
+  }
+}
+
+function stopGlobalInputMonitoring() {
+  if (petActivityTickTimer) clearInterval(petActivityTickTimer);
+  petActivityTickTimer = null;
+  finishPetInputAnimation();
+  pressedGlobalKeys.clear();
+  if (globalInputHook) {
+    try {
+      if (globalInputListeners && typeof globalInputHook.removeListener === 'function') {
+        globalInputHook.removeListener('keydown', globalInputListeners.onKeyDown);
+        globalInputHook.removeListener('keyup', globalInputListeners.onKeyUp);
+        globalInputHook.removeListener('mousedown', globalInputListeners.onMouseDown);
+      }
+      if (typeof globalInputHook.stop === 'function') globalInputHook.stop();
+    } catch (_) {}
+  }
+  globalInputHook = null;
+  globalInputListeners = null;
+}
 
 function getDefaultPetSettings() {
   return {
@@ -1295,13 +1424,13 @@ ipcMain.on('pet-show-context-menu', () => {
       setPetVisibility(false);
     }},
     { type: 'separator' },
-    { label: 'idle - 待机', click: () => sendPetState('idle') },
-    { label: 'running - 处理中', click: () => sendPetState('running') },
-    { label: 'waiting - 等待', click: () => sendPetState('waiting') },
-    { label: 'waving - 招手', click: () => sendPetState('waving') },
-    { label: 'failed - 失败', click: () => sendPetState('failed') },
-    { label: 'review - 审阅', click: () => sendPetState('review') },
-    { label: 'jumping - 跳跃', click: () => sendPetState('jumping') },
+    { label: 'idle - 待机', click: () => selectManualPetState('idle') },
+    { label: 'running - 处理中', click: () => selectManualPetState('running') },
+    { label: 'waiting - 等待', click: () => selectManualPetState('waiting') },
+    { label: 'waving - 招手', click: () => selectManualPetState('waving') },
+    { label: 'failed - 失败', click: () => selectManualPetState('failed') },
+    { label: 'review - 审阅', click: () => selectManualPetState('review') },
+    { label: 'jumping - 跳跃', click: () => selectManualPetState('jumping') },
     { type: 'separator' },
     { label: '重置大小 (100%)', click: () => {
       if (petWindow && !petWindow.isDestroyed()) {
@@ -1384,6 +1513,28 @@ ipcMain.on('resume-hotkeys', () => { registerGlobalShortcuts(); console.log('[Tr
 ipcMain.handle('get-app-version', () => app.getVersion());
 
 ipcMain.handle('pet-get-settings', () => clonePetSettings());
+
+ipcMain.handle('pet-get-activity-snapshot', (event) => {
+  if (!petWindow || petWindow.isDestroyed() || event.sender !== petWindow.webContents) {
+    return { monitoring: false };
+  }
+  return Object.assign({ monitoring: !!globalInputHook }, petActivityMonitor.getSnapshot());
+});
+
+ipcMain.on('pet-task-reminder', (event, payload) => {
+  if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return;
+  const data = payload && typeof payload === 'object' ? payload : {};
+  const items = Array.isArray(data.items)
+    ? data.items.slice(0, 10).map((item) => ({ text: String(item && item.text || '').trim().slice(0, 80) }))
+    : [];
+  const totalCount = Math.min(99, Math.max(items.length, Math.floor(Number(data.totalCount) || 0)));
+  showPetTalk({
+    message: SubtaskReminder.formatReminderMessage(items, totalCount),
+    durationMs: PetTalk.TALK_DISPLAY_MS,
+    triggeredAt: Date.now(),
+    reason: 'subtask-due'
+  });
+});
 
 ipcMain.handle('pet-open-chest', (event) => {
   if (!petWindow || petWindow.isDestroyed() || event.sender !== petWindow.webContents) {
@@ -1581,6 +1732,8 @@ app.whenReady().then(() => {
   createPetWindow();
   createTray();
   registerGlobalShortcuts();
+  startGlobalInputMonitoring();
+  petTalkScheduler.start();
   setupAutoUpdater();
   // 5秒后静默检查 asar 版本（仅检查，不下载）
   setTimeout(async () => {
@@ -1617,5 +1770,10 @@ app.whenReady().then(() => {
 });
 app.on('window-all-closed', () => {});
 app.on('activate', () => { if (mainWindow) showWindow(); else createWindow(); });
-app.on('before-quit', () => { willQuit = true; flushPetSettings(); });
+app.on('before-quit', () => {
+  willQuit = true;
+  petTalkScheduler.stop();
+  stopGlobalInputMonitoring();
+  flushPetSettings();
+});
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {} });

@@ -7,6 +7,9 @@ const INFO_BUBBLE_SIZE = 42;
 const PANEL_ACTION_GAP = 8;
 const BUBBLE_PET_GAP = 14;
 const ACTION_ARC_ANGLE = 145;
+const TALK_BUBBLE_WIDTH = 220;
+const TALK_BUBBLE_HEIGHT = 56;
+const TALK_BUBBLE_LEFT = 32;
 const EXPANDED_EXTRA_WIDTH = PANEL_WIDTH + PANEL_ACTION_GAP + INFO_BUBBLE_SIZE + BUBBLE_PET_GAP;
 const EXPANDED_MIN_HEIGHT = CHEST_PANEL_HEIGHT + 12;
 const PET_ACTION_SIDE = 'left';
@@ -131,6 +134,13 @@ function computePetSurfaceLayout(options) {
     pet: Object.freeze({ x: petX, y: petY, width: petSize.width, height: petSize.height }),
     action: actions.info,
     actions,
+    talk: Object.freeze({
+      x: TALK_BUBBLE_LEFT,
+      y: clamp(Math.round(petCenterY - (TALK_BUBBLE_HEIGHT / 2)), 6, surfaceHeight - TALK_BUBBLE_HEIGHT - 6),
+      width: TALK_BUBBLE_WIDTH,
+      height: TALK_BUBBLE_HEIGHT,
+      placement: 'left'
+    }),
     panel: infoPanel,
     infoPanel,
     chestPanel: Object.freeze({
@@ -150,6 +160,8 @@ module.exports = {
   CHEST_PANEL_HEIGHT,
   BUBBLE_PET_GAP,
   ACTION_ARC_ANGLE,
+  TALK_BUBBLE_WIDTH,
+  TALK_BUBBLE_HEIGHT,
   EXPANDED_EXTRA_WIDTH,
   PET_ACTION_SIDE,
   normalizeScale,
